@@ -1,0 +1,16 @@
+教材文件授權 / Documentation License
+====================================
+
+本 repo 的教材文件（units/、README.md、以及 docs/ 中的說明文字）採用
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)。
+
+The teaching materials in this repository are licensed under CC BY-SA 4.0.
+
+    https://creativecommons.org/licenses/by-sa/4.0/
+
+你可以自由分享與改作，包括商業用途，但必須：
+
+  - 姓名標示：標明出處
+  - 相同方式分享：改作後也用相同授權釋出
+
+程式碼部分（docs/viewer/、firmware/、host/）另以 MIT 授權，見 LICENSE。

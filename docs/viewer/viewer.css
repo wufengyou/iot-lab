@@ -1,0 +1,133 @@
+/* Shared styling for both viewers. Light palette on :root, dark overrides only
+   redefine the tokens, so a page always has a complete palette to fall back on. */
+
+:root {
+  --bg: #fbfaf8;
+  --panel: #ffffff;
+  --fg: #23262b;
+  --muted: #6b7178;
+  --border: #e2e0dc;
+  --grid: #ebe9e5;
+  --accent: #2f7ed8;
+  --warn-bg: #fdf4e3;
+  --warn-fg: #7a5a15;
+  --warn-border: #e8d5a8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #16181c;
+    --panel: #1e2126;
+    --fg: #e6e6e4;
+    --muted: #9aa0a8;
+    --border: #32363d;
+    --grid: #2a2e34;
+    --accent: #6aa9e9;
+    --warn-bg: #2e2718;
+    --warn-fg: #e2c489;
+    --warn-border: #4a3f26;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #16181c;
+  --panel: #1e2126;
+  --fg: #e6e6e4;
+  --muted: #9aa0a8;
+  --border: #32363d;
+  --grid: #2a2e34;
+  --accent: #6aa9e9;
+  --warn-bg: #2e2718;
+  --warn-fg: #e2c489;
+  --warn-border: #4a3f26;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 1.5rem 1.25rem 3rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+}
+
+.wrap { max-width: 60rem; margin: 0 auto; }
+
+h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+h2 { font-size: 1rem; margin: 1.75rem 0 .5rem; }
+.sub { color: var(--muted); margin: 0 0 1.5rem; font-size: .9rem; }
+a { color: var(--accent); }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+
+button, select, input[type=file] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .4rem .75rem;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+canvas {
+  width: 100%;
+  height: 340px;
+  display: block;
+}
+
+.status { color: var(--muted); font-size: .85rem; }
+.status strong { color: var(--fg); font-weight: 600; }
+
+.warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  padding: .7rem .9rem;
+  font-size: .9rem;
+  margin-bottom: 1rem;
+}
+
+.series-list { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; }
+
+.series-item {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.swatch {
+  width: .8rem;
+  height: .8rem;
+  border-radius: 2px;
+  flex: none;
+}
+
+.value { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.scroll-x { overflow-x: auto; }
+
+table { border-collapse: collapse; font-size: .88rem; min-width: 22rem; }
+th, td { text-align: left; padding: .3rem .8rem .3rem 0; }
+th { color: var(--muted); font-weight: 600; }
+td.num { font-variant-numeric: tabular-nums; }

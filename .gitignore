@@ -1,0 +1,15 @@
+# Captures from real sessions -- keep out unless deliberately curated as samples.
+captures/
+*.local.jsonl
+
+# Editor / OS noise
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Never commit build artefacts or firmware images
+build/
+*.bin
+*.hex
+*.elf

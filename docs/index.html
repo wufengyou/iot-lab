@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT 小裝置實驗室</title>
+<link rel="stylesheet" href="viewer/viewer.css">
+</head>
+<body>
+<div class="wrap">
+
+  <h1>IoT 小裝置實驗室</h1>
+  <p class="sub">
+    一套從零件開始的動手教材。每個單元都做得出別人打開瀏覽器就看得懂的東西。
+    <br>目前處於<strong>骨架階段</strong>，單元陸續加入中。
+  </p>
+
+  <div class="panel">
+    <h2 style="margin-top:0">現在就能玩</h2>
+    <div class="row">
+      <a href="viewer/replay.html"><button class="primary">回放檢視器</button></a>
+      <a href="viewer/live-serial.html"><button>即時檢視器（Web Serial）</button></a>
+    </div>
+    <p class="status" style="margin:.9rem 0 0">
+      <strong>沒有硬體也能用。</strong>回放檢視器按一下「載入範例資料」，
+      就會讀進一段 12 分鐘的真實格式紀錄（含兩行故意留下的壞資料）。
+    </p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">三個設計原則</h2>
+    <ol style="margin:0; padding-left:1.2rem">
+      <li><strong>每個裝置都要有配套的 web 視覺化。</strong>
+          「跑起來會動」不算完成。</li>
+      <li><strong>零安裝。</strong>
+          前端只用瀏覽器原生能力；主機端工具只用 Python 標準函式庫。</li>
+      <li><strong>沒有硬體也能學。</strong>
+          每個單元都附真實錄下的範例資料。</li>
+    </ol>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">資料格式：JSON Lines</h2>
+    <p style="margin:.2rem 0 .8rem">一行一筆，必要欄位只有 <code>t</code> 與 <code>dev</code>，
+       其餘數值欄位會自動出現在圖表的可選清單裡。</p>
+    <div class="scroll-x">
+      <pre class="status" style="margin:0">{"t":1723526400.123,"dev":"dht11-01","temp_c":27,"rh_pct":63}
+{"t":1723526400.523,"dev":"hcsr04-01","dist_cm":41.3}</pre>
+    </div>
+    <p class="status" style="margin:.8rem 0 0">
+      換裝置時前端不用改。<code>.jsonl</code> 可以直接 append 成檔，
+      <strong>天生就是可重播的紀錄</strong>。
+    </p>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">安全</h2>
+    <p style="margin:.2rem 0 .6rem">完整規則見 <code>units/SAFETY.md</code>。三條不可退讓的：</p>
+    <ul style="margin:0; padding-left:1.2rem">
+      <li><strong>不接市電。</strong>繼電器單元一律使用 12 V DC 負載</li>
+      <li><strong>通電時不插拔步進馬達。</strong>反電動勢會擊穿驅動晶片，且沒有任何徵兆</li>
+      <li><strong>會動、會發熱、會出聲的負載，一律獨立電源並共地。</strong>不從 MCU 取電</li>
+    </ul>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">瀏覽器需求</h2>
+    <div class="scroll-x">
+      <table>
+        <tr><th>功能</th><th>需求</th></tr>
+        <tr><td>回放檢視器</td><td>任何瀏覽器</td></tr>
+        <tr><td>即時檢視器</td><td>Chrome / Edge / Opera <strong>桌面版</strong>（Web Serial）</td></tr>
+        <tr><td>不支援</td><td>Firefox、Safari、所有行動瀏覽器</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <p class="status">
+    程式碼 MIT　·　教材 CC BY-SA 4.0
+  </p>
+
+</div>
+</body>
+</html>

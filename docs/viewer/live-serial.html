@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>即時檢視器（Web Serial） — IoT 小裝置實驗室</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<div class="wrap">
+
+  <h1>即時檢視器</h1>
+  <p class="sub">
+    瀏覽器直接讀 USB 序列埠，<strong>不需要安裝任何東西</strong>。
+    · <a href="replay.html">改用回放檢視</a>
+    · <a href="../index.html">回首頁</a>
+  </p>
+
+  <div class="warn" id="support" hidden></div>
+
+  <div class="panel">
+    <div class="row">
+      <label>鮑率
+        <select id="baud">
+          <option>9600</option>
+          <option selected>115200</option>
+          <option>57600</option>
+          <option>38400</option>
+          <option>250000</option>
+        </select>
+      </label>
+      <button id="connect" class="primary">連接裝置</button>
+      <button id="disconnect" disabled>中斷</button>
+      <button id="download" disabled>下載 .jsonl</button>
+      <label>視窗
+        <select id="window">
+          <option value="30">最近 30 秒</option>
+          <option value="60" selected>最近 60 秒</option>
+          <option value="300">最近 5 分鐘</option>
+          <option value="0">全部</option>
+        </select>
+      </label>
+    </div>
+    <p class="status" id="status" style="margin:.75rem 0 0">尚未連接。</p>
+  </div>
+
+  <div class="panel">
+    <canvas id="chart"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">顯示哪些數列</h2>
+    <div class="series-list" id="series"><span class="status">（連線後出現）</span></div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">原始輸入（最後 12 行）</h2>
+    <div class="scroll-x"><pre id="raw" class="status" style="margin:0"></pre></div>
+    <p class="status" style="margin:.75rem 0 0">
+      裝置沒吐出合法 JSON Lines 時，這裡是唯一看得到真相的地方 ——
+      看得到位元組，才分得出「裝置沒送」與「格式不對」。
+    </p>
+  </div>
+
+</div>
+
+<script type="module">
+import { Store, Chart, LineSplitter, colorFor, serialSupported } from './app.js';
+
+const store = new Store();
+const chart = new Chart(document.getElementById('chart'));
+const selected = new Set();
+const rawLines = [];
+const recorded = [];       // kept verbatim so the download is the real record
+let port = null, reader = null, keepReading = false;
+
+const el = {
+  support: document.getElementById('support'),
+  baud: document.getElementById('baud'),
+  connect: document.getElementById('connect'),
+  disconnect: document.getElementById('disconnect'),
+  download: document.getElementById('download'),
+  window: document.getElementById('window'),
+  status: document.getElementById('status'),
+  series: document.getElementById('series'),
+  raw: document.getElementById('raw'),
+};
+
+if (!serialSupported()) {
+  el.support.hidden = false;
+  el.support.innerHTML =
+    '<strong>這個瀏覽器不支援 Web Serial。</strong> '
+    + '需要 Chrome / Edge / Opera 的<strong>桌面版</strong>；'
+    + 'Firefox、Safari 與所有行動瀏覽器都不支援。'
+    + '請改用 <a href="replay.html">回放檢視器</a>，或主機端的 Python 橋接。';
+  el.connect.disabled = true;
+}
+
+chart.window = Number(el.window.value);
+el.window.addEventListener('change', () => {
+  chart.window = Number(el.window.value);
+  render();
+});
+
+function render() { chart.draw(store, [...selected]); }
+
+function refreshSeriesList() {
+  const keys = store.keys();
+  if (!keys.length) {
+    el.series.innerHTML = '<span class="status">（連線後出現）</span>';
+    return;
+  }
+  el.series.innerHTML = '';
+  keys.forEach(key => {
+    const label = document.createElement('label');
+    label.className = 'series-item';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = selected.has(key);
+    cb.addEventListener('change', () => {
+      if (cb.checked) selected.add(key); else selected.delete(key);
+      refreshSeriesList();
+      render();
+    });
+
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    const idx = [...selected].indexOf(key);
+    sw.style.background = idx >= 0 ? colorFor(idx) : 'var(--border)';
+
+    const name = document.createElement('span');
+    name.textContent = key;
+
+    const last = store.latest(key);
+    const val = document.createElement('span');
+    val.className = 'value';
+    val.textContent = last ? `= ${last.v}` : '';
+
+    label.append(cb, sw, name, val);
+    el.series.appendChild(label);
+  });
+}
+
+function setStatus(text) {
+  let msg = text;
+  if (store.count || store.bad) {
+    msg += `　·　<strong>${store.count}</strong> 筆`;
+    if (store.bad) msg += `　·　<strong>${store.bad}</strong> 行無法解析`;
+  }
+  el.status.innerHTML = msg;
+}
+
+function pushRaw(line) {
+  rawLines.push(line);
+  if (rawLines.length > 12) rawLines.shift();
+  el.raw.textContent = rawLines.join('\n');
+}
+
+async function readLoop() {
+  const splitter = new LineSplitter();
+  const decoder = new TextDecoder();
+  while (keepReading) {
+    let value, done;
+    try {
+      ({ value, done } = await reader.read());
+    } catch (err) {
+      setStatus(`讀取中斷：${err.message}`);
+      break;
+    }
+    if (done) break;
+    if (!value) continue;
+    for (const line of splitter.push(decoder.decode(value, { stream: true }))) {
+      pushRaw(line);
+      recorded.push(line);
+      const ok = store.addLine(line);
+      if (ok && !selected.size) store.keys().slice(0, 4).forEach(k => selected.add(k));
+    }
+    refreshSeriesList();
+    setStatus('已連接，接收中');
+    el.download.disabled = recorded.length === 0;
+    render();
+  }
+}
+
+el.connect.addEventListener('click', async () => {
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: Number(el.baud.value) });
+  } catch (err) {
+    // Includes the user simply dismissing the port picker -- not an error worth alarming about.
+    setStatus(`未連接：${err.message}`);
+    return;
+  }
+  reader = port.readable.getReader();
+  keepReading = true;
+  el.connect.disabled = true;
+  el.disconnect.disabled = false;
+  setStatus('已連接，等待資料');
+  readLoop();
+});
+
+el.disconnect.addEventListener('click', async () => {
+  keepReading = false;
+  try { await reader?.cancel(); } catch { /* already closed */ }
+  try { reader?.releaseLock(); } catch { /* already released */ }
+  try { await port?.close(); } catch { /* already closed */ }
+  reader = null; port = null;
+  el.connect.disabled = !serialSupported();
+  el.disconnect.disabled = true;
+  setStatus('已中斷');
+});
+
+el.download.addEventListener('click', () => {
+  // Save exactly the lines that arrived, including malformed ones. A record you
+  // cleaned up on the way out is no longer evidence.
+  const blob = new Blob([recorded.join('\n') + '\n'], { type: 'application/x-ndjson' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  a.download = `capture_${stamp}.jsonl`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>

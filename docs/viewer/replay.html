@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回放檢視器 — IoT 小裝置實驗室</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<div class="wrap">
+
+  <h1>回放檢視器</h1>
+  <p class="sub">
+    讀取 <code>.jsonl</code> 紀錄檔並重畫。
+    <strong>與即時檢視器共用同一份繪圖程式</strong> —— 這樣才能拿舊資料驗證新程式。
+    · <a href="live-serial.html">改用即時檢視</a>
+    · <a href="../index.html">回首頁</a>
+  </p>
+
+  <div class="panel">
+    <div class="row">
+      <input type="file" id="file" accept=".jsonl,.json,.txt">
+      <button id="sample">載入範例資料</button>
+      <button id="clear">清除</button>
+    </div>
+    <p class="status" id="status" style="margin:.75rem 0 0">尚未載入資料。</p>
+  </div>
+
+  <div class="panel">
+    <canvas id="chart"></canvas>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">顯示哪些數列</h2>
+    <div class="series-list" id="series"><span class="status">（載入後出現）</span></div>
+  </div>
+
+</div>
+
+<script type="module">
+import { Store, Chart, colorFor } from './app.js';
+
+const store = new Store();
+const chart = new Chart(document.getElementById('chart'));
+const selected = new Set();
+
+const el = {
+  file: document.getElementById('file'),
+  sample: document.getElementById('sample'),
+  clear: document.getElementById('clear'),
+  status: document.getElementById('status'),
+  series: document.getElementById('series'),
+};
+
+function render() {
+  chart.draw(store, [...selected]);
+}
+
+function refreshSeriesList() {
+  const keys = store.keys();
+  if (!keys.length) {
+    el.series.innerHTML = '<span class="status">（載入後出現）</span>';
+    return;
+  }
+  el.series.innerHTML = '';
+  keys.forEach((key, i) => {
+    const label = document.createElement('label');
+    label.className = 'series-item';
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = selected.has(key);
+    cb.addEventListener('change', () => {
+      if (cb.checked) selected.add(key); else selected.delete(key);
+      refreshSeriesList();
+      render();
+    });
+
+    const sw = document.createElement('span');
+    sw.className = 'swatch';
+    // Colour follows position among *selected* series, matching the chart.
+    const idx = [...selected].indexOf(key);
+    sw.style.background = idx >= 0 ? colorFor(idx) : 'var(--border)';
+
+    const name = document.createElement('span');
+    name.textContent = key;
+
+    const last = store.latest(key);
+    const val = document.createElement('span');
+    val.className = 'value';
+    val.textContent = last ? `= ${last.v}` : '';
+
+    label.append(cb, sw, name, val);
+    el.series.appendChild(label);
+  });
+}
+
+function updateStatus() {
+  const span = (store.firstT !== null && store.lastT !== null)
+    ? `${(store.lastT - store.firstT).toFixed(1)} 秒`
+    : '—';
+  let msg = `<strong>${store.count}</strong> 筆　·　`
+          + `${store.keys().length} 個數列　·　時間跨度 ${span}`;
+  // Unparseable lines are reported, never silently dropped: a file that is
+  // half garbage should look different from a clean one.
+  if (store.bad) msg += `　·　<strong>${store.bad}</strong> 行無法解析`;
+  el.status.innerHTML = msg;
+}
+
+function ingest(text) {
+  for (const line of text.split(/\r?\n/)) store.addLine(line);
+  // Default to showing everything, but keep it sane for wide files.
+  if (!selected.size) store.keys().slice(0, 4).forEach(k => selected.add(k));
+  refreshSeriesList();
+  updateStatus();
+  render();
+}
+
+el.file.addEventListener('change', async () => {
+  const f = el.file.files[0];
+  if (!f) return;
+  store.clear();
+  selected.clear();
+  ingest(await f.text());
+});
+
+el.sample.addEventListener('click', async () => {
+  el.sample.disabled = true;
+  try {
+    const res = await fetch('../data/samples/dht11-room.jsonl');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    store.clear();
+    selected.clear();
+    ingest(await res.text());
+  } catch (err) {
+    el.status.textContent = `載入範例失敗：${err.message}`
+      + '（用 file:// 直接開啟時瀏覽器會擋 fetch，請改用本機伺服器或線上版）';
+  } finally {
+    el.sample.disabled = false;
+  }
+});
+
+el.clear.addEventListener('click', () => {
+  store.clear();
+  selected.clear();
+  refreshSeriesList();
+  updateStatus();
+  render();
+});
+
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
