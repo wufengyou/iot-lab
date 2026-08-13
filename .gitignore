@@ -13,3 +13,6 @@ build/
 *.bin
 *.hex
 *.elf
+
+# Local server log (machine-specific)
+server.log
