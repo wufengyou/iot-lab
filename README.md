@@ -20,8 +20,9 @@
 |---|---|
 | 只想先看看 | [線上回放示範](docs/viewer/replay.html)（用內附範例資料） |
 | 手邊有 Arduino / ESP | [Web Serial 即時檢視](docs/viewer/live-serial.html)，插上 USB 直接看 |
-| 想照著做 | [`units/`](units/) 的單元教材 |
-| 要辦共學 | [`units/SAFETY.md`](units/SAFETY.md) **先讀這個** |
+| 想照著做 | [單元地圖](units/README.md) —— 十二個單元，按風險由低到高 |
+| 買零件前 | [器材研究](units/EQUIPMENT.md) —— 每個模組會怎麼騙你、什麼情況下會壞 |
+| 要辦共學 | [安全規則](units/SAFETY.md) **先讀這個** |
 
 ## 安全
 
