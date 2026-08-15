@@ -101,13 +101,18 @@ class RawRepl:
         self.s.write(CTRL_A)
         self._read_until(b"raw REPL; CTRL-B to exit\r\n>")
 
-    def run(self, code: str) -> str:
-        """在板子上執行一段程式，回傳它的標準輸出。"""
+    def run(self, code: str, timeout: float = 10.0) -> str:
+        """在板子上執行一段程式，回傳它的標準輸出。
+
+        ``timeout`` 是等待板子執行完的秒數。跑迴圈或長時間取樣時要加大 ——
+        預設的 10 秒對「寫檔」夠用，對「監看 20 秒」就不夠，
+        而失敗訊息（等不到結束標記）看起來會很像通訊出問題。
+        """
         self.s.write(code.encode("utf-8"))
         self.s.write(CTRL_D)
         self.s.flush()
         # raw REPL 的回應格式： OK <stdout> \x04 <stderr> \x04 >
-        resp = self._read_until(b"\x04>", timeout=10.0)
+        resp = self._read_until(b"\x04>", timeout=timeout)
         if not resp.startswith(b"OK"):
             raise RuntimeError(f"板子沒有接受這段程式：{resp[:120]!r}")
         body = resp[2:-2]
