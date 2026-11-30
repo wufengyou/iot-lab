@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLDC 測試台</title>
+<!--
+  配 firmware/bldc_sine/bldc_sine.ino 用。Chrome／Edge 的 Web Serial 直接連 Uno 的 USB 序列埠。
+  開法：repo 根目錄執行 serve.cmd，瀏覽器開 http://127.0.0.1:8765/bldc/（file:// 開的話接線圖可能顯示不出來）。
+  說明見 units/BLDC-OPEN-LOOP.md。燒錄前先按「中斷」，不然 COM 埠被這頁佔住。
+-->
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --fg:#1d2330; --mut:#677086; --line:#dde1e8;
+  --acc:#7c3aed; --accfg:#fff; --warn:#b45309; --bad:#dc2626; --ok:#15803d; --chip:#eef1f6;
+  --mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mut:#959db0; --line:#2c3240;
+    --acc:#a78bfa; --accfg:#16121f; --warn:#f59e0b; --bad:#f05252; --ok:#34d399; --chip:#252b36;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mut:#959db0; --line:#2c3240;
+  --acc:#a78bfa; --accfg:#16121f; --warn:#f59e0b; --bad:#f05252; --ok:#34d399; --chip:#252b36;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);
+  padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font-size:16px;margin:0 8px 0 0}
+.big{font:600 24px var(--mono)}
+.big small{font-size:13px;color:var(--mut);font-weight:400}
+.pill{padding:2px 8px;border-radius:99px;background:var(--chip);font-size:12px;color:var(--mut)}
+.pill.on{background:var(--ok);color:#fff}
+.pill.mv{background:var(--warn);color:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:14px 16px;max-width:1400px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+section h2{font-size:14px;margin:0 0 8px}
+p.hint{margin:4px 0 8px;color:var(--mut);font-size:12.5px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+label{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12.5px}
+input[type=number],input[type=text],select{width:76px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--fg);font:13px var(--mono)}
+button{padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--chip);color:var(--fg);
+  cursor:pointer;font:inherit;font-size:13px}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+button.stop{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:600}
+button.okb{background:var(--ok);color:#fff;border-color:var(--ok)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.mono button{font-family:var(--mono);min-width:56px}
+.est{font:12.5px var(--mono);color:var(--mut)}
+.est b{color:var(--fg)}
+.w{color:var(--warn)} .bad{color:var(--bad);font-weight:600}
+.res{font:13px var(--mono);background:var(--chip);border-radius:6px;padding:6px 8px;margin-top:6px;white-space:pre-wrap}
+table.t{border-collapse:collapse;width:100%;font-size:12.5px}
+table.t td,table.t th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+table.t th{color:var(--mut);font-weight:500}
+table.t td.n{font-family:var(--mono);text-align:right}
+.wide{grid-column:1/-1}
+canvas{width:100%;height:150px;background:var(--bg);border:1px solid var(--line);border-radius:6px;display:block}
+.fig{width:100%;height:auto;background:#fff;border-radius:6px;border:1px solid var(--line)}
+#logbox{height:220px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;
+  padding:6px 8px;font:12px/1.45 var(--mono);white-space:pre-wrap}
+#logbox .tx{color:var(--acc)} #logbox .er{color:var(--bad)} #logbox .no{color:var(--warn)} #logbox .st{color:var(--mut)}
+ol{margin:4px 0 6px 18px;padding:0;color:var(--mut);font-size:12.5px}
+@media (max-width:520px){ main{grid-template-columns:1fr;padding:12px} header{padding:8px 12px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>BLDC 測試台</h1>
+  <label>驅動板 <select id="cDrv"><option value="drv8833">兩片 DRV8833</option><option value="l298n">L298N</option></select></label>
+  <button id="btnConn" class="pri">連線</button>
+  <span class="big" id="vRpm">— <small>rpm</small></span>
+  <span class="big" id="vHz" style="font-size:16px">— Hz</span>
+  <span class="pill" id="pMode">未連線</span>
+  <span class="pill" id="pInfo">—</span>
+  <button class="stop" id="btnStop" title="快捷鍵：Esc">■ 停（放開）</button>
+  <button id="btnQuit" title="停車並放開 COM 埠">結束使用</button>
+</header>
+
+<main>
+<section>
+  <h2>① 電源與電流（兩塊板子都沒有限流，靠振幅限）</h2>
+  <p class="hint">低速時反電動勢接近 0，電流只被電阻擋住：<b>I峰 ≈ (√3/2 × 振幅 × VM) ÷ (線間電阻 + 0.36 Ω)</b>。0.36 Ω 是晶片上下橋合計【型錄】。L298N 自己吃約 2 V 等於幫你限流，DRV8833 幾乎不吃，<b>同樣振幅電流比較大</b>。</p>
+  <div class="row">
+    <label>VM <input type="number" id="cVm" value="5" step="0.5"> V</label>
+    <label>線間電阻 <input type="number" id="cR" value="1.2" step="0.1"> Ω</label>
+    <label>電源限流 <input type="number" id="cLim" value="0.5" step="0.1"> A</label>
+  </div>
+  <div class="est" id="cEst"></div>
+  <table class="t" id="cTab"></table>
+</section>
+
+<section>
+  <h2>② 起轉與停車</h2>
+  <p class="hint">上電後韌體<b>不會自己轉</b>。順序：電源輸出打開 → 設振幅 → 起轉（從電氣 2 Hz 慢慢爬到目標）。</p>
+  <div class="row mono">
+    <label>振幅 <input type="number" id="aAmp" value="0.06" step="0.01" min="0" max="0.30"></label>
+    <button data-da="-0.01">−0.01</button><button data-da="0.01">+0.01</button><button data-da="0.05">+0.05</button>
+    <button id="btnAmp">套用</button>
+  </div>
+  <div class="row">
+    <label>爬升 <input type="number" id="aRamp" value="3" step="0.5"> 電氣 Hz/秒</label>
+    <label>磁極對數 <input type="number" id="aPp" value="6" style="width:50px"></label>
+  </div>
+  <div class="row">
+    <button class="pri" id="btnGo">▶ 起轉</button>
+    <button id="btnRev">反轉</button>
+    <button id="btnBrake" title="三相都接地，轉動中會煞車">煞車</button>
+    <button id="btnHold" title="在目前電氣角固定通電">定住</button>
+  </div>
+  <div class="est" id="aEst"></div>
+</section>
+
+<section>
+  <h2>③ 轉速</h2>
+  <div class="row mono">
+    <label>目標 <input type="number" id="sRpm" value="200" step="10"> rpm</label><button class="pri" id="btnRpm">設定</button>
+  </div>
+  <div class="row mono">
+    <button data-k="0.8">÷1.25</button><button data-k="0.952381">÷1.05</button>
+    <button data-k="1.05">×1.05</button><button data-k="1.25">×1.25</button>
+  </div>
+  <p class="hint">L298N 做過的方法：每檔 ×1.25 停 3～5 秒；接近極限改 ×1.05，<b>一次只推一檔，確認順了再推</b>。振幅要在高轉速、轉動中才往上加（低速加大振幅電流最大）。</p>
+  <canvas id="cv" width="700" height="150"></canvas>
+  <div class="est">紫線：韌體目前的轉速；灰線：目標。轉子跟不跟得上，要用眼睛和耳朵看。</div>
+</section>
+
+<section>
+  <h2>④ PWM 頻率</h2>
+  <div class="row">
+    <label><input type="radio" name="pwm" value="31" checked> 31.4 kHz（聽不到，預設）</label>
+    <label><input type="radio" name="pwm" value="4"> 3.92 kHz（L298N 用的）</label>
+  </div>
+  <p class="hint">L298N 在 31 kHz 跟不上（三相差距只剩 1/10，馬達只會來回擺）。DRV8833 是 MOSFET，規格書寫可到 50 kHz【型錄】，預期 31 kHz 正常。<b>兩個都試，記下哪個能轉、聲音差多少</b>，是這次要驗證的事之一。</p>
+</section>
+
+<section>
+  <h2>⑤ 失步極限記錄</h2>
+  <p class="hint">每推一檔，看完按「順」或「卡了」。按「卡了」會<b>立刻停車</b>並記下當下的轉速。</p>
+  <div class="row">
+    <button class="okb" id="btnOk">✔ 這檔順</button>
+    <button class="stop" id="btnFail">✕ 卡了（停車）</button>
+    <label>備註 <input type="text" id="rNote" style="width:150px" placeholder="例：嗡聲、微熱"></label>
+  </div>
+  <table class="t" id="rTab"><thead><tr><th>時間</th><th>驅動板</th><th>振幅</th><th>rpm</th><th>PWM</th><th>VM</th><th>結果</th><th>備註</th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="btnCopy">複製成 Markdown 表</button><button id="btnRClr">清空</button></div>
+</section>
+
+<section>
+  <h2>⑥ 步進診斷（不轉、或只來回擺時用）</h2>
+  <p class="hint">按一下前進 60° 電氣角並固定。馬達每按一次應該「喀」一小格。用電表量 AO1／BO1／第 2 片 AO1 對 GND，對照下表的預期值。</p>
+  <div class="row"><button class="pri" id="btnStep">前進 60°</button><button id="btnStepOff">結束（放開）</button></div>
+  <table class="t" id="dTab"><thead><tr><th>相</th><th>佔空比</th><th>預期電壓</th><th>量到</th></tr></thead><tbody></tbody></table>
+  <p class="hint">三相要拉得開（VM 9 V、振幅 0.15 時約 3.9／4.5／5.1 V，有電流時會再縮一點）才對。三個都差不多 → 有一相沒接到、STBY 沒拉高、或 IN1 那條線鬆了。</p>
+</section>
+
+<section>
+  <h2>⑦ 第一次上電檢查表</h2>
+  <table class="t">
+    <tr><th>#</th><th>做什麼</th><th>預期</th></tr>
+    <tr><td>1</td><td>電源<b>先設 5.0 V、限流 0.5 A</b>，輸出關著</td><td>DRV8833 VM 上限 10.8 V，<b>12 V 會燒</b></td></tr>
+    <tr><td>2</td><td>Uno 插 USB、燒錄 → 按「連線」</td><td>記錄出現 <code>bldc_sine ready</code></td></tr>
+    <tr><td>3</td><td>電源輸出打開</td><td>電流約 0（韌體讓晶片睡著）</td></tr>
+    <tr><td>4</td><td>⑥ 步進診斷按幾下</td><td>每下「喀」一格；三相電壓照表拉開</td></tr>
+    <tr><td>5</td><td>振幅 0.06 → 起轉</td><td>2 Hz 慢慢轉；不動就 +0.01 慢慢加</td></tr>
+    <tr><td>6</td><td>轉得起來 → 停車 → 電源升到 9 V</td><td>重新從 0.06 起轉，看要多少振幅</td></tr>
+    <tr><td>7</td><td>每檔摸一下晶片</td><td>燙到摸不住就停。DRV8833 過熱會自己關掉輸出【型錄】</td></tr>
+  </table>
+  <p class="hint">⚠ 不轉時<b>先查電源 GND</b>（實測最常見的原因）。⚠ 插拔馬達線一定先關電源輸出。</p>
+</section>
+
+<section class="wide">
+  <h2>⑧ 接線圖</h2>
+  <img class="fig" id="figW" src="fig_drv8833.svg" alt="接線圖">
+  <p class="hint" id="figNote"></p>
+</section>
+
+<section class="wide">
+  <h2>序列埠記錄</h2>
+  <div class="row">
+    <input type="text" id="cmdIn" placeholder="直接打指令，例如 hz 50、amp 0.12、?" style="flex:1;width:auto">
+    <button id="btnSend">送出</button><button id="btnClr">清除</button><button id="btnSave">存記錄</button>
+    <label><input type="checkbox" id="showS"> 顯示狀態行</label>
+  </div>
+  <div id="logbox"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+let port=null, writer=null, reader=null, readDone=null, waiters=[];
+let st = {};
+const hist = [];   // [t, hz, tgt]
+
+// ---------- 存取設定（讀不到也能用） ----------
+const KEYS=['cDrv','cVm','cR','cLim','aAmp','aRamp','aPp','sRpm'];
+function load(){ try{ const o=JSON.parse(localStorage.getItem('drv8833bldc')||'{}'); KEYS.forEach(k=>{ if(o[k]!==undefined) $(k).value=o[k]; }); }catch(e){} }
+function save(){ try{ const o={}; KEYS.forEach(k=>o[k]=$(k).value); localStorage.setItem('drv8833bldc',JSON.stringify(o)); }catch(e){} }
+
+// ---------- 換算 ----------
+// 驅動板參數。L298N 的壓降約 2 V 不是電阻，公式不扣 → 估出來的是上限（偏高）。
+const DRV = {
+  drv8833:{ name:'DRV8833', rds:0.36, imax:1.5, vmax:10.8, fig:'fig_drv8833.svg',
+    figNote:'D9／D10／D11 → 兩片的 AIN2／BIN2／AIN2，D4／D7／D8 → AIN1／BIN1／AIN1，D12 → STBY。PWM 反相（韌體自己處理）。',
+    out:['U（#1 AO1）','V（#1 BO1）','W（#2 AO1）'] },
+  l298n:{ name:'L298N', rds:0, imax:2.0, vmax:46, fig:'fig_l298n.svg',
+    figNote:'D9／D10／D11 → IN1／IN2／IN3（IN4 不接）；ENA／ENB 跳線帽套著（二手板子沒有帽子就接 5V）；PWM 用 3.92 kHz。D4／D7／D8／D12 不用接。',
+    out:['U（OUT1）','V（OUT2）','W（OUT3）'] },
+};
+const drv = () => DRV[$('cDrv').value] || DRV.drv8833;
+const ipk = (a, vm=+$('cVm').value, r=+$('cR').value) => Math.sqrt(3)/2*a*vm/(r+drv().rds);
+const pp = () => +$('aPp').value || 6;
+const pwmSel = () => +document.querySelector('input[name=pwm]:checked').value;
+
+function showCur(){
+  const vm=+$('cVm').value, lim=+$('cLim').value;
+  let h='';
+  const D=drv();
+  if(vm>D.vmax) h+=`<span class="bad">⚠ VM ${vm} V 超過 ${D.name} 上限 ${D.vmax} V，會燒晶片</span><br>`;
+  else if(D.name==='DRV8833' && vm>10) h+=`<span class="w">⚠ 離 10.8 V 上限太近，電源有突波就超過，建議 ≤ 9 V</span><br>`;
+  if(D.name==='L298N') h+=`L298N 自己吃約 2 V，下面的電流是上限（實際比較小）<br>`;
+  const a=+$('aAmp').value, I=ipk(a);
+  h+=`目前振幅 ${a.toFixed(2)} → 低速最壞 <b>${I.toFixed(2)} A</b> 峰值`;
+  if(I>D.imax) h+=` <span class="bad">超過每路 ${D.imax} A</span>`;
+  else if(I>D.imax*0.8) h+=` <span class="w">接近每路 ${D.imax} A</span>`;
+  if(I>lim) h+=`<br><span class="w">電源限流 ${lim} A 會先頂住（電壓往下掉 = 在限流）</span>`;
+  $('cEst').innerHTML=h;
+  let t='<tr><th>振幅</th><th>線間峰值電壓</th><th>低速峰值電流</th></tr>';
+  [0.06,0.10,0.15,0.20,0.25,0.30].forEach(x=>{
+    const i=ipk(x), c=i>D.imax?'bad':i>D.imax*0.8?'w':'';
+    t+=`<tr><td class="n">${x.toFixed(2)}</td><td class="n">${(Math.sqrt(3)/2*x*vm).toFixed(2)} V</td><td class="n ${c}">${i.toFixed(2)} A</td></tr>`;
+  });
+  $('cTab').innerHTML=t;
+  $('aEst').innerHTML=`目標 ${$('sRpm').value} rpm = 電氣 ${(+$('sRpm').value*pp()/60).toFixed(1)} Hz（${pp()} 對極：電氣轉 ${pp()} 圈，機械才轉 1 圈）`;
+}
+['cVm','cR','cLim','aAmp','aPp','sRpm'].forEach(k=>$(k).addEventListener('input',()=>{showCur();save();}));
+
+// ---------- 記錄 ----------
+function log(s, cls){
+  const box=$('logbox'), d=document.createElement('div');
+  d.textContent=new Date().toTimeString().slice(0,8)+'  '+s; if(cls) d.className=cls; box.appendChild(d);
+  while(box.childNodes.length>2000) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+const note = s => log('── '+s,'no');
+
+// ---------- 序列埠 ----------
+async function connect(){
+  if(!('serial' in navigator)){ note('這個瀏覽器不支援 Web Serial，請用 Chrome 或 Edge'); return; }
+  if(port){ await disconnect(); return; }
+  try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); }
+  catch(e){
+    note('連線失敗：'+e.message+(/already open/i.test(e.message)
+      ? '（這個分頁之前的連線沒關乾淨：按 F5 重新整理再連；還不行就拔插 USB）'
+      : '（COM 埠被其他程式佔用？例如 Arduino IDE 序列監控、另一個面板分頁）'));
+    port=null; return;
+  }
+  writer=port.writable.getWriter();
+  $('btnConn').textContent='中斷'; $('pMode').textContent='等待 Uno 重開…';
+  readDone=readLoop();
+  const r=await waitFor(l=>l.startsWith('bldc_sine ready'),4000);
+  if(r===null){
+    await raw('');
+    const s=await status();
+    if(s===null) note('Uno 沒有回應 —— 裡面可能不是 bldc_sine，或選錯 COM 埠');
+    else if(!/ pwm=/.test(s)) note('有回應，但不像 bldc_sine —— 請先燒錄 firmware/bldc_sine');
+  }
+  await raw('');                               // 開埠雜訊自成一行被丟掉，第一個設定指令（drv）才不會被吃
+  await sleep(100);
+  await pushCfg();
+}
+async function disconnect(){
+  try{ if(reader) await reader.cancel(); }catch(e){}
+  try{ if(readDone) await readDone; }catch(e){}
+  try{ writer && writer.releaseLock(); }catch(e){}
+  try{ await port.close(); }catch(e){ note('COM 埠沒有正常關閉：'+e.message+'。請關掉這個分頁再重開，或拔插 USB 線。'); }
+  port=null; writer=null; reader=null; readDone=null;
+  $('btnConn').textContent='連線'; $('pMode').textContent='未連線'; $('pMode').className='pill';
+}
+async function readLoop(){
+  const dec=new TextDecoderStream();
+  const closed=port.readable.pipeTo(dec.writable).catch(()=>{});
+  reader=dec.readable.getReader();
+  let buf='';
+  try{
+    while(true){
+      const {value,done}=await reader.read(); if(done) break;
+      buf+=value; let i;
+      while((i=buf.indexOf('\n'))>=0){ const l=buf.slice(0,i).replace(/\r$/,''); buf=buf.slice(i+1); if(l) onLine(l); }
+    }
+  }catch(e){ note('讀取中斷：'+e.message); }
+  reader.releaseLock(); await closed;
+}
+function onLine(l){
+  const isS=l.startsWith('S ');
+  if(!isS || $('showS').checked) log(l, l.startsWith('err')?'er':isS?'st':'');
+  if(isS) parseStatus(l);
+  if(l.startsWith('step ')) showStep(l);
+  for(let k=0;k<waiters.length;k++){ const w=waiters[k];
+    if(w.pred(l)){ clearTimeout(w.timer); waiters.splice(k,1); w.resolve(l); break; } }
+}
+function waitFor(pred, ms){ return new Promise(res=>{ const w={pred,resolve:res};
+  w.timer=setTimeout(()=>{ waiters=waiters.filter(x=>x!==w); res(null); },ms); waiters.push(w); }); }
+async function raw(cmd){
+  if(!writer){ note('尚未連線'); throw new Error('nc'); }
+  if(cmd) log('> '+cmd,'tx');
+  await writer.write(enc.encode(cmd+'\n'));
+}
+async function send(cmd){
+  const p=waitFor(l=>/^(ok|err)/.test(l),2000); await raw(cmd);
+  const r=await p; if(r===null) note('指令 "'+cmd+'" 沒有回應'); return r;
+}
+async function status(){ const p=waitFor(l=>l.startsWith('S '),1500); await raw('?'); return p; }
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const tryq = f => async()=>{ try{ await f(); }catch(e){ if(e.message!=='nc') note('錯誤：'+e.message); } };
+
+async function pushCfg(){
+  save();
+  try{ await send('drv '+$('cDrv').value); await send('pp '+pp()); await send('ramp '+(+$('aRamp').value)); await send('amp '+(+$('aAmp').value).toFixed(3));
+       await send('pwm '+pwmSel()); await send('rpm '+(+$('sRpm').value)); }catch(e){}
+}
+
+// ---------- 顯示 ----------
+function parseStatus(l){
+  l.slice(2).split(' ').forEach(kv=>{ const [k,v]=kv.split('='); st[k]=isNaN(+v)?v:+v; });
+  $('vRpm').innerHTML=`${st.rpm} <small>rpm</small>`;
+  $('vHz').textContent=`電氣 ${(+st.hz).toFixed(1)} → ${(+st.tgt).toFixed(1)} Hz`;
+  const names={off:'放開',run:'運轉中',hold:'定住',brake:'煞車'};
+  $('pMode').textContent=names[st.mode]||st.mode; $('pMode').className='pill'+(st.mode==='run'?' mv':st.mode==='off'?'':' on');
+  $('pInfo').textContent=`振幅 ${(+st.amp).toFixed(2)} · ${st.pwm==31?'31.4':'3.92'} kHz · 爬升 ${st.ramp} Hz/s · ${st.dir>0?'正轉':'反轉'}`;
+  hist.push([Date.now(), +st.hz, +st.tgt]); while(hist.length>600) hist.shift();
+  draw();
+}
+function draw(){
+  const c=$('cv'), g=c.getContext('2d'), W=c.width, H=c.height, cs=getComputedStyle(document.documentElement);
+  g.clearRect(0,0,W,H);
+  if(hist.length<2) return;
+  const t1=hist[hist.length-1][0], t0=t1-120000;
+  const pts=hist.filter(p=>p[0]>=t0);
+  const ymax=Math.max(10,...pts.map(p=>Math.max(p[1],p[2])))*60/pp()*1.1;
+  const X=t=>(t-t0)/120000*W, Y=hz=>H-hz*60/pp()/ymax*(H-12)-4;
+  g.font='11px Consolas, monospace'; g.fillStyle=cs.getPropertyValue('--mut');
+  g.fillText(Math.round(ymax)+' rpm',4,12); g.fillText('最近 2 分鐘',W-70,H-4);
+  [[2,'--mut',1],[1,'--acc',2]].forEach(([i,col,lw])=>{
+    g.strokeStyle=cs.getPropertyValue(col); g.lineWidth=lw; g.beginPath();
+    pts.forEach((p,k)=>{ const x=X(p[0]), y=Y(p[i]); k?g.lineTo(x,y):g.moveTo(x,y); }); g.stroke();
+  });
+}
+function showStep(l){
+  const m=l.match(/idx=(\d+) U=(\d+) V=(\d+) W=(\d+)/); if(!m) return;
+  const vm=+$('cVm').value;
+  const o=drv().out;
+  $('dTab').querySelector('tbody').innerHTML=[[o[0],m[2]],[o[1],m[3]],[o[2],m[4]]]
+    .map(([n,d])=>`<tr><td>${n}</td><td class="n">${d}/255</td><td class="n">${(d/255*vm).toFixed(2)} V</td><td><input type="number" step="0.01" style="width:70px"> V</td></tr>`).join('')
+    +`<tr><td colspan="4" class="est">電氣角索引 ${m[1]}/256（預期電壓 = 佔空比 × VM，沒扣電流造成的壓降）</td></tr>`;
+}
+
+// ---------- 按鈕 ----------
+document.querySelectorAll('[data-da]').forEach(b=>b.onclick=tryq(async()=>{
+  const v=Math.min(0.30,Math.max(0,+$('aAmp').value + +b.dataset.da));
+  $('aAmp').value=v.toFixed(2); showCur(); save();
+  if(ipk(v)>drv().imax && !confirmIpk(v)) return;
+  await send('amp '+v.toFixed(3));
+}));
+function confirmIpk(v){ note(`振幅 ${v.toFixed(2)} 低速最壞 ${ipk(v).toFixed(2)} A，超過 ${drv().imax} A —— 只在高轉速（> 500 rpm）、轉動中才加到這裡`); return st.mode==='run' && st.rpm>500; }
+$('btnAmp').onclick=tryq(async()=>{ const v=+$('aAmp').value; if(ipk(v)>drv().imax && !confirmIpk(v)) return; await send('amp '+v.toFixed(3)); });
+// 換驅動板：韌體先停車再切；L298N 自動改 3.92 kHz（31 kHz 跟不上【測】）
+function showDrv(){ const D=drv(); $('figW').src=D.fig; $('figNote').textContent=D.figNote; showCur(); }
+$('cDrv').addEventListener('change', tryq(async()=>{
+  save(); showDrv();
+  const want = $('cDrv').value==='l298n' ? '4' : '31';
+  document.querySelector(`input[name=pwm][value="${want}"]`).checked=true;
+  // 換到 DRV8833：振幅回 0.06、VM 欄填 5。L298N 用過的 0.20 直接拿來，沒有 2 V 壓降擋著，電流會大很多
+  if($('cDrv').value==='drv8833'){
+    $('aAmp').value='0.06'; $('cVm').value='5'; save(); showCur();
+    note('⚠ 換成 DRV8833：電源先降到 5 V 再開輸出（VM 上限 10.8 V，12 V 會燒）。振幅已改回 0.06。');
+  }
+  if(port){ await send('drv '+$('cDrv').value); await send('pwm '+want);
+    if($('cDrv').value==='drv8833') await send('amp 0.060');
+    note(`已切到 ${drv().name}，已停車、PWM ${want==='4'?'3.92':'31.4'} kHz`); }
+}));
+$('btnGo').onclick=tryq(async()=>{ await pushCfg(); await send('go'); });
+$('btnRev').onclick=tryq(()=>send('rev'));
+$('btnBrake').onclick=tryq(()=>send('brake'));
+$('btnHold').onclick=tryq(()=>send('hold'));
+$('btnRpm').onclick=tryq(()=>send('rpm '+(+$('sRpm').value)));
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=tryq(async()=>{
+  const base = st.tgt ? st.tgt*60/pp() : +$('sRpm').value;
+  const v=Math.round(base*(+b.dataset.k)); $('sRpm').value=v; showCur(); save(); await send('rpm '+v);
+}));
+document.querySelectorAll('input[name=pwm]').forEach(r=>r.onchange=tryq(()=>send('pwm '+pwmSel())));
+['aRamp','aPp'].forEach(k=>$(k).addEventListener('change',tryq(async()=>{ save(); await send('ramp '+(+$('aRamp').value)); await send('pp '+pp()); })));
+$('btnStep').onclick=tryq(()=>send('step'));
+$('btnStepOff').onclick=tryq(()=>send('x'));
+
+// ⑤ 記錄
+const rec=[];
+function addRec(res){
+  const r={t:new Date().toTimeString().slice(0,8), drv:(st.drv==='l298n'?'L298N':st.drv==='drv8833'?'DRV8833':drv().name), amp:(+st.amp||0).toFixed(2), rpm:st.rpm??'—', pwm:st.pwm==4?'3.92k':'31.4k', vm:$('cVm').value+' V', res, note:$('rNote').value};
+  rec.push(r); $('rNote').value='';
+  $('rTab').querySelector('tbody').innerHTML=rec.map(r=>`<tr><td>${r.t}</td><td>${r.drv}</td><td class="n">${r.amp}</td><td class="n">${r.rpm}</td><td>${r.pwm}</td><td>${r.vm}</td><td class="${r.res==='卡了'?'bad':''}">${r.res}</td><td>${r.note}</td></tr>`).join('');
+  note(`記錄：${r.drv}、振幅 ${r.amp}、${r.rpm} rpm、${r.pwm}、${r.vm} → ${res}${r.note?'（'+r.note+'）':''}`);
+}
+$('btnOk').onclick=()=>addRec('順');
+$('btnFail').onclick=tryq(async()=>{ const snap={...st}; await send('x'); st={...st,amp:snap.amp,rpm:snap.rpm,pwm:snap.pwm}; addRec('卡了'); });
+$('btnCopy').onclick=()=>{
+  const md='| 時間 | 驅動板 | 振幅 | rpm | PWM | VM | 結果 | 備註 |\n|---|---|---|---|---|---|---|---|\n'+rec.map(r=>`| ${r.t} | ${r.drv} | ${r.amp} | ${r.rpm} | ${r.pwm} | ${r.vm} | ${r.res} | ${r.note} |`).join('\n');
+  navigator.clipboard.writeText(md).then(()=>note('已複製到剪貼簿'),()=>log(md));
+};
+$('btnRClr').onclick=()=>{ rec.length=0; $('rTab').querySelector('tbody').innerHTML=''; };
+
+// 其他
+async function stop(){ try{ await raw('x'); }catch(e){} }
+$('btnConn').onclick=connect;
+$('btnStop').onclick=stop;
+$('btnQuit').onclick=async()=>{
+  if(port){ try{ await send('x'); }catch(e){} await disconnect(); note('已停車，COM 埠已放開'); }
+  else note('沒有連線');
+};
+$('btnSend').onclick=()=>{ const c=$('cmdIn').value.trim(); if(c) raw(c).catch(()=>{}); $('cmdIn').select(); };
+$('cmdIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnSend').click(); });
+$('btnClr').onclick=()=>$('logbox').textContent='';
+$('btnSave').onclick=()=>{
+  const blob=new Blob([[...$('logbox').childNodes].map(d=>d.textContent).join('\n')],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='drv8833_bldc_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.txt'; a.click();
+};
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') stop(); });
+if(location.protocol==='file:') note('你是直接雙擊打開的：接線圖可能顯示不出來。建議在 repo 根目錄執行 serve.cmd，再開 http://127.0.0.1:8765/bldc/。');
+load(); showCur();
+</script>
+</body>
+</html>

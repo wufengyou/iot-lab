@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="820" viewBox="0 0 1160 820" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif">
+<rect width="1160" height="820" fill="#fff"/>
+<text x="580" y="32" font-size="21" font-weight="bold" text-anchor="middle" fill="#222">圖 5　兩片 DRV8833 推光碟主軸（每個 H 橋只用 OUT1 當一個半橋）</text>
+<text x="580" y="56" font-size="14" text-anchor="middle" fill="#555">看法：<tspan font-weight="bold">同顏色的標籤＝接在一起</tspan>。GND 很多支，用麵包板的電源排最省事。腳名以板子絲印為準。</text>
+<rect x="330" y="100" width="190" height="330" rx="8" fill="#5b2c6f" stroke="#222" stroke-width="2"/>
+<text x="425" y="90" font-size="16" font-weight="bold" text-anchor="middle" fill="#222">第 1 片（U、V 兩相）</text>
+<text x="425" y="265" font-size="18" font-weight="bold" text-anchor="middle" fill="#fff">DRV8833</text>
+<text x="425" y="285" font-size="11" text-anchor="middle" fill="#e8daef">VM 最高 10.8 V</text>
+<circle cx="330" cy="140" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="145" font-size="13" font-weight="bold" fill="#fff">PWMA</text>
+<line x1="324" y1="140" x2="308" y2="140" stroke="#555" stroke-width="2"/>
+<rect x="264" y="128" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="286" y="145" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="330" cy="178" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="183" font-size="13" font-weight="bold" fill="#fff">AIN2</text>
+<line x1="324" y1="178" x2="308" y2="178" stroke="#555" stroke-width="2"/>
+<rect x="212" y="166" width="96" height="24" rx="12" fill="#e67e22" stroke="#555" stroke-width="0.8"/>
+<text x="260" y="183" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D9</text>
+<circle cx="330" cy="216" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="221" font-size="13" font-weight="bold" fill="#fff">AIN1</text>
+<line x1="324" y1="216" x2="308" y2="216" stroke="#555" stroke-width="2"/>
+<rect x="212" y="204" width="96" height="24" rx="12" fill="#2e86c1" stroke="#555" stroke-width="0.8"/>
+<text x="260" y="221" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D4</text>
+<circle cx="330" cy="254" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="259" font-size="13" font-weight="bold" fill="#fff">STBY</text>
+<line x1="324" y1="254" x2="308" y2="254" stroke="#555" stroke-width="2"/>
+<rect x="199" y="242" width="109" height="24" rx="12" fill="#c0392b" stroke="#555" stroke-width="0.8"/>
+<text x="253.5" y="259" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D12</text>
+<circle cx="330" cy="292" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="297" font-size="13" font-weight="bold" fill="#fff">BIN1</text>
+<line x1="324" y1="292" x2="308" y2="292" stroke="#555" stroke-width="2"/>
+<rect x="212" y="280" width="96" height="24" rx="12" fill="#2874a6" stroke="#555" stroke-width="0.8"/>
+<text x="260" y="297" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D7</text>
+<circle cx="330" cy="330" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="335" font-size="13" font-weight="bold" fill="#fff">BIN2</text>
+<line x1="324" y1="330" x2="308" y2="330" stroke="#555" stroke-width="2"/>
+<rect x="199" y="318" width="109" height="24" rx="12" fill="#8e44ad" stroke="#555" stroke-width="0.8"/>
+<text x="253.5" y="335" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D10</text>
+<circle cx="330" cy="368" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="373" font-size="13" font-weight="bold" fill="#fff">PWMB</text>
+<line x1="324" y1="368" x2="308" y2="368" stroke="#555" stroke-width="2"/>
+<rect x="264" y="356" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="286" y="373" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="330" cy="406" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="342" y="411" font-size="13" font-weight="bold" fill="#fff">GND</text>
+<line x1="324" y1="406" x2="308" y2="406" stroke="#555" stroke-width="2"/>
+<rect x="251" y="394" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="279.5" y="411" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<circle cx="520" cy="140" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="145" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">VM</text>
+<line x1="526" y1="140" x2="542" y2="140" stroke="#555" stroke-width="2"/>
+<rect x="542" y="128" width="122" height="24" rx="12" fill="#f1c40f" stroke="#555" stroke-width="0.8"/>
+<text x="603" y="145" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">電源＋ (VM)</text>
+<circle cx="520" cy="178" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="183" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">VCC</text>
+<line x1="526" y1="178" x2="542" y2="178" stroke="#555" stroke-width="2"/>
+<rect x="542" y="166" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="564" y="183" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="520" cy="216" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="221" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">GND</text>
+<line x1="526" y1="216" x2="542" y2="216" stroke="#555" stroke-width="2"/>
+<rect x="542" y="204" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="570.5" y="221" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<circle cx="520" cy="254" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="259" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">AO1</text>
+<line x1="526" y1="254" x2="542" y2="254" stroke="#555" stroke-width="2"/>
+<rect x="542" y="242" width="96" height="24" rx="12" fill="#a0522d" stroke="#555" stroke-width="0.8"/>
+<text x="590" y="259" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 接點1</text>
+<circle cx="520" cy="292" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="297" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">AO2</text>
+<line x1="526" y1="292" x2="542" y2="292" stroke="#555" stroke-width="2"/>
+<rect x="542" y="280" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="564" y="297" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="520" cy="330" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="335" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">BO2</text>
+<line x1="526" y1="330" x2="542" y2="330" stroke="#555" stroke-width="2"/>
+<rect x="542" y="318" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="564" y="335" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="520" cy="368" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="373" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">BO1</text>
+<line x1="526" y1="368" x2="542" y2="368" stroke="#555" stroke-width="2"/>
+<rect x="542" y="356" width="96" height="24" rx="12" fill="#a0522d" stroke="#555" stroke-width="0.8"/>
+<text x="590" y="373" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 接點2</text>
+<circle cx="520" cy="406" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="508" y="411" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">GND</text>
+<line x1="526" y1="406" x2="542" y2="406" stroke="#555" stroke-width="2"/>
+<rect x="542" y="394" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="570.5" y="411" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<rect x="800" y="100" width="190" height="330" rx="8" fill="#5b2c6f" stroke="#222" stroke-width="2"/>
+<text x="895" y="90" font-size="16" font-weight="bold" text-anchor="middle" fill="#222">第 2 片（W 相，只用 A 橋）</text>
+<text x="895" y="265" font-size="18" font-weight="bold" text-anchor="middle" fill="#fff">DRV8833</text>
+<text x="895" y="285" font-size="11" text-anchor="middle" fill="#e8daef">VM 最高 10.8 V</text>
+<circle cx="800" cy="140" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="145" font-size="13" font-weight="bold" fill="#fff">PWMA</text>
+<line x1="794" y1="140" x2="778" y2="140" stroke="#555" stroke-width="2"/>
+<rect x="734" y="128" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="756" y="145" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="800" cy="178" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="183" font-size="13" font-weight="bold" fill="#fff">AIN2</text>
+<line x1="794" y1="178" x2="778" y2="178" stroke="#555" stroke-width="2"/>
+<rect x="669" y="166" width="109" height="24" rx="12" fill="#16a085" stroke="#555" stroke-width="0.8"/>
+<text x="723.5" y="183" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D11</text>
+<circle cx="800" cy="216" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="221" font-size="13" font-weight="bold" fill="#fff">AIN1</text>
+<line x1="794" y1="216" x2="778" y2="216" stroke="#555" stroke-width="2"/>
+<rect x="682" y="204" width="96" height="24" rx="12" fill="#1b4f72" stroke="#555" stroke-width="0.8"/>
+<text x="730" y="221" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D8</text>
+<circle cx="800" cy="254" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="259" font-size="13" font-weight="bold" fill="#fff">STBY</text>
+<line x1="794" y1="254" x2="778" y2="254" stroke="#555" stroke-width="2"/>
+<rect x="669" y="242" width="109" height="24" rx="12" fill="#c0392b" stroke="#555" stroke-width="0.8"/>
+<text x="723.5" y="259" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D12</text>
+<circle cx="800" cy="292" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="297" font-size="13" font-weight="bold" fill="#fff">BIN1</text>
+<line x1="794" y1="292" x2="778" y2="292" stroke="#555" stroke-width="2"/>
+<rect x="734" y="280" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="756" y="297" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="800" cy="330" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="335" font-size="13" font-weight="bold" fill="#fff">BIN2</text>
+<line x1="794" y1="330" x2="778" y2="330" stroke="#555" stroke-width="2"/>
+<rect x="734" y="318" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="756" y="335" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="800" cy="368" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="373" font-size="13" font-weight="bold" fill="#fff">PWMB</text>
+<line x1="794" y1="368" x2="778" y2="368" stroke="#555" stroke-width="2"/>
+<rect x="734" y="356" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="756" y="373" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="800" cy="406" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="812" y="411" font-size="13" font-weight="bold" fill="#fff">GND</text>
+<line x1="794" y1="406" x2="778" y2="406" stroke="#555" stroke-width="2"/>
+<rect x="721" y="394" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="749.5" y="411" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<circle cx="990" cy="140" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="145" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">VM</text>
+<line x1="996" y1="140" x2="1012" y2="140" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="128" width="122" height="24" rx="12" fill="#f1c40f" stroke="#555" stroke-width="0.8"/>
+<text x="1073" y="145" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">電源＋ (VM)</text>
+<circle cx="990" cy="178" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="183" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">VCC</text>
+<line x1="996" y1="178" x2="1012" y2="178" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="166" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="1034" y="183" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="990" cy="216" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="221" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">GND</text>
+<line x1="996" y1="216" x2="1012" y2="216" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="204" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="1040.5" y="221" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<circle cx="990" cy="254" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="259" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">AO1</text>
+<line x1="996" y1="254" x2="1012" y2="254" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="242" width="96" height="24" rx="12" fill="#a0522d" stroke="#555" stroke-width="0.8"/>
+<text x="1060" y="259" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 接點3</text>
+<circle cx="990" cy="292" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="297" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">AO2</text>
+<line x1="996" y1="292" x2="1012" y2="292" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="280" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="1034" y="297" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="990" cy="330" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="335" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">BO2</text>
+<line x1="996" y1="330" x2="1012" y2="330" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="318" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="1034" y="335" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="990" cy="368" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="373" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">BO1</text>
+<line x1="996" y1="368" x2="1012" y2="368" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="356" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="1034" y="373" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<circle cx="990" cy="406" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="978" y="411" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">GND</text>
+<line x1="996" y1="406" x2="1012" y2="406" stroke="#555" stroke-width="2"/>
+<rect x="1012" y="394" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="1040.5" y="411" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<rect x="20" y="100" width="150" height="290" rx="8" fill="#1f618d" stroke="#222" stroke-width="2"/>
+<text x="95" y="128" font-size="16" font-weight="bold" fill="#fff" text-anchor="middle">Arduino Uno</text>
+<text x="95" y="146" font-size="11" fill="#d6eaf8" text-anchor="middle">USB 接電腦</text>
+<text x="40" y="174" font-size="13" font-weight="bold" fill="#fff">GND</text>
+<rect x="110" y="160" width="22" height="18" rx="9" fill="#222" stroke="#fff"/>
+<text x="40" y="202" font-size="13" font-weight="bold" fill="#fff">D4</text>
+<rect x="110" y="188" width="22" height="18" rx="9" fill="#2e86c1" stroke="#fff"/>
+<text x="40" y="230" font-size="13" font-weight="bold" fill="#fff">D7</text>
+<rect x="110" y="216" width="22" height="18" rx="9" fill="#2874a6" stroke="#fff"/>
+<text x="40" y="258" font-size="13" font-weight="bold" fill="#fff">D8</text>
+<rect x="110" y="244" width="22" height="18" rx="9" fill="#1b4f72" stroke="#fff"/>
+<text x="40" y="286" font-size="13" font-weight="bold" fill="#fff">D9</text>
+<rect x="110" y="272" width="22" height="18" rx="9" fill="#e67e22" stroke="#fff"/>
+<text x="40" y="314" font-size="13" font-weight="bold" fill="#fff">D10</text>
+<rect x="110" y="300" width="22" height="18" rx="9" fill="#8e44ad" stroke="#fff"/>
+<text x="40" y="342" font-size="13" font-weight="bold" fill="#fff">D11</text>
+<rect x="110" y="328" width="22" height="18" rx="9" fill="#16a085" stroke="#fff"/>
+<text x="40" y="370" font-size="13" font-weight="bold" fill="#fff">D12</text>
+<rect x="110" y="356" width="22" height="18" rx="9" fill="#c0392b" stroke="#fff"/>
+<rect x="20" y="420" width="150" height="124" rx="8" fill="#f4f6f7" stroke="#222" stroke-width="2"/>
+<text x="95" y="445" font-size="15" font-weight="bold" text-anchor="middle">可調電源</text>
+<rect x="35" y="455" width="120" height="30" fill="#111"/>
+<text x="95" y="476" font-size="15" fill="#2ecc71" text-anchor="middle" font-family="Consolas, monospace">5.0V 0.50A</text>
+<text x="55" y="515" font-size="13" font-weight="bold">＋</text>
+<rect x="75" y="501" width="22" height="18" rx="9" fill="#f1c40f" stroke="#555"/>
+<text x="105" y="515" font-size="13" font-weight="bold">－</text>
+<rect x="125" y="501" width="22" height="18" rx="9" fill="#222"/>
+<text x="95" y="535" font-size="11" text-anchor="middle" fill="#922">先 5 V → 9 V，不可 12 V</text>
+<circle cx="640" cy="590" r="62" fill="#ddd" stroke="#222" stroke-width="2"/>
+<circle cx="640" cy="590" r="14" fill="#888"/>
+<text x="640" y="672" font-size="14" font-weight="bold" text-anchor="middle">光碟主軸</text>
+<line x1="700" y1="540" x2="740" y2="540" stroke="#a0522d" stroke-width="3"/>
+<text x="748" y="545" font-size="13">接點 1（U）</text>
+<rect x="840" y="528" width="96" height="24" rx="12" fill="#a0522d" stroke="#555" stroke-width="0.8"/>
+<text x="888" y="545" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 接點1</text>
+<line x1="700" y1="575" x2="740" y2="575" stroke="#a0522d" stroke-width="3"/>
+<text x="748" y="580" font-size="13">接點 2（V）</text>
+<rect x="840" y="563" width="96" height="24" rx="12" fill="#a0522d" stroke="#555" stroke-width="0.8"/>
+<text x="888" y="580" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 接點2</text>
+<line x1="700" y1="610" x2="740" y2="610" stroke="#a0522d" stroke-width="3"/>
+<text x="748" y="615" font-size="13">接點 3（W）</text>
+<rect x="840" y="598" width="96" height="24" rx="12" fill="#a0522d" stroke="#555" stroke-width="0.8"/>
+<text x="888" y="615" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 接點3</text>
+<line x1="700" y1="645" x2="740" y2="645" stroke="#aaa" stroke-width="3"/>
+<text x="748" y="650" font-size="13">接點 4（COM）</text>
+<rect x="860" y="633" width="44" height="24" rx="12" fill="#e5e7e9" stroke="#555" stroke-width="0.8"/>
+<text x="882" y="650" font-size="13" font-weight="bold" text-anchor="middle" fill="#777">不接</text>
+<rect x="20" y="560" width="500" height="244" rx="8" fill="#fef9e7" stroke="#d4ac0d"/>
+<text x="34" y="586" font-size="13" font-weight="bold" fill="#222">⚠ VM 最高 10.8 V，不能接 12 V</text>
+<text x="34" y="603" font-size="11.5" fill="#444">電源先設 5 V／限流 0.5 A，轉得起來再升到 9 V</text>
+<text x="34" y="624" font-size="13" font-weight="bold" fill="#222">IN2 送 PWM（反相）、IN1 接數位腳</text>
+<text x="34" y="641" font-size="11.5" fill="#444">IN1=1：IN2 低→OUT1 接 VM、IN2 高→OUT1 接地。IN1=0 且 IN2=0：OUT1 放開</text>
+<text x="34" y="662" font-size="13" font-weight="bold" fill="#222">只用 AO1、BO1；AO2、BO2 不接</text>
+<text x="34" y="679" font-size="11.5" fill="#444">OUT2 永遠和 OUT1 相反或一起低，接上去會把兩相綁死</text>
+<text x="34" y="700" font-size="13" font-weight="bold" fill="#222">PWMA／PWMB、VCC 不接</text>
+<text x="34" y="717" font-size="11.5" fill="#444">DRV8833 沒有 PWM 腳、邏輯電源由 VM 內部產生（和 TB6612 不同）</text>
+<text x="34" y="738" font-size="13" font-weight="bold" fill="#222">STBY 兩片並聯到 D12（一定要接）</text>
+<text x="34" y="755" font-size="11.5" fill="#444">nSLEEP 內部下拉：沒接＝睡眠、完全沒輸出。程式停車時拉低讓晶片睡</text>
+<text x="34" y="776" font-size="13" font-weight="bold" fill="#222">GND 全部共地</text>
+<text x="34" y="793" font-size="11.5" fill="#444">Uno GND、電源－、兩片的所有 GND 接在一起；不轉先查這條</text>
+</svg>
