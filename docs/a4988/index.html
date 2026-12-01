@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A4988 步進測試台</title>
+<!--
+  配 firmware/a4988_tester/a4988_tester.ino 用。Chrome／Edge 的 Web Serial 直接連 Uno 的 USB 序列埠。
+  開法：repo 根目錄執行 serve.cmd，瀏覽器開 http://127.0.0.1:8765/a4988/。說明見 units/STEPPER-A4988.md。
+  ⚠ 用這個面板時要關掉 Arduino IDE 的序列監控視窗；燒錄前先按「結束使用」或「中斷」。
+-->
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --fg:#1d2330; --mut:#677086; --line:#dde1e8;
+  --acc:#2563eb; --accfg:#fff; --warn:#b45309; --bad:#dc2626; --ok:#15803d; --chip:#eef1f6;
+  --mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mut:#959db0; --line:#2c3240;
+    --acc:#4f8cff; --accfg:#fff; --warn:#f59e0b; --bad:#f05252; --ok:#34d399; --chip:#252b36;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mut:#959db0; --line:#2c3240;
+  --acc:#4f8cff; --accfg:#fff; --warn:#f59e0b; --bad:#f05252; --ok:#34d399; --chip:#252b36;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);
+  padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+header h1{font-size:16px;margin:0 8px 0 0}
+.pos{font:600 24px var(--mono)}
+.pos small{font-size:13px;color:var(--mut);font-weight:400}
+.pill{padding:2px 8px;border-radius:99px;background:var(--chip);font-size:12px;color:var(--mut)}
+.pill.on{background:var(--ok);color:#fff}
+.pill.mv{background:var(--warn);color:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:14px 16px;max-width:1400px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+section h2{font-size:14px;margin:0 0 8px}
+p.hint{margin:4px 0 8px;color:var(--mut);font-size:12.5px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+label{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12.5px}
+input[type=number],input[type=text],select{width:76px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--fg);font:13px var(--mono)}
+select{width:auto}
+button{padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--chip);color:var(--fg);
+  cursor:pointer;font:inherit;font-size:13px}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+button.stop{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.big button{min-width:52px;font-family:var(--mono)}
+.est{font:12.5px var(--mono);color:var(--mut)}
+.est b{color:var(--fg)}
+.w{color:var(--warn)}
+.res{font:13px var(--mono);background:var(--chip);border-radius:6px;padding:6px 8px;margin-top:6px}
+table.chk{border-collapse:collapse;width:100%;font-size:12.5px}
+table.chk td,table.chk th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+table.chk th{color:var(--mut);font-weight:500}
+#log{grid-column:1/-1}
+#logbox{height:240px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;
+  padding:6px 8px;font:12px/1.45 var(--mono);white-space:pre-wrap}
+#logbox .tx{color:var(--acc)} #logbox .er{color:var(--bad)} #logbox .no{color:var(--warn)}
+ol{margin:4px 0 6px 18px;padding:0;color:var(--mut);font-size:12.5px}
+@media (max-width:520px){ main{grid-template-columns:1fr;padding:12px} header{padding:8px 12px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>A4988 步進測試台</h1>
+  <button id="btnConn" class="pri">連線</button>
+  <span class="pos" id="posView">— <small>全步</small></span>
+  <span class="pos" id="degView" style="font-size:17px"></span>
+  <span class="pill" id="pEn">輸出關</span>
+  <span class="pill" id="pMv">靜止</span>
+  <span class="pill" id="pInfo">未連線</span>
+  <button class="stop" id="btnStop" title="快捷鍵：Esc">■ 停止</button>
+  <button id="btnRel">關閉輸出</button>
+  <button id="btnQuit" title="關閉輸出並放開 COM 埠">結束使用</button>
+</header>
+
+<main>
+<section>
+  <h2>① 電流（用模組上的可調電阻設，不是韌體）</h2>
+  <p class="hint">A4988 的電流上限 I = Vref ÷ (8 × Rs)。Rs 看晶片旁兩顆小黑電阻上的字。Vref 量法：電表負極接 GND、正極碰可調電阻的金屬頂（上電、可以不接馬達）。<b>先調低再慢慢加。</b></p>
+  <div class="row">
+    <label>感測電阻 Rs <select id="cuRs">
+      <option value="0.1">R100（0.1 Ω）</option><option value="0.068">R068（0.068 Ω）</option>
+      <option value="0.05">R050（0.05 Ω）</option><option value="0.2">R200（0.2 Ω）</option></select></label>
+  </div>
+  <div class="row">
+    <label>接法 <select id="cuWire">
+      <option value="full">雙極整組：黑–綠、紅–藍（黃白不接）</option>
+      <option value="half">雙極半組：黑–黃、紅–白（綠藍不接）</option></select></label>
+  </div>
+  <div class="row">
+    <label>目標電流 <input type="number" id="cuI" step="0.05" value="0.4"> A</label>
+    <label>實測 Vref <input type="number" id="cuVref" step="1" placeholder="mV"> mV</label>
+  </div>
+  <div class="est" id="cuEst"></div>
+</section>
+
+<section>
+  <h2>② 運動設定</h2>
+  <p class="hint">速度用 rpm 填，面板依「每圈全步數 × 微步」換成脈衝/秒送給 Uno。改完按「套用」。</p>
+  <div class="row">
+    <label>每圈全步 <select id="cfSpr"><option value="200">200（1.8°）</option><option value="400">400（0.9°）</option><option value="48">48（7.5°）</option><option value="20">20（18°）</option></select></label>
+    <label>微步 <select id="cfUs"><option value="1">全步</option><option value="2">1/2</option><option value="4">1/4</option><option value="8">1/8</option><option value="16">1/16</option></select></label>
+  </div>
+  <div class="row">
+    <label>最高速 <input type="number" id="cfRpm" value="60"> rpm</label>
+    <label>起速 <input type="number" id="cfRpm0" value="15"> rpm</label>
+  </div>
+  <div class="row">
+    <label>加速度 <input type="number" id="cfAcc" value="0"> rpm/秒（0＝不加減速）</label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="cfHold" checked> 停下後保持輸出</label>
+    <label>自動關閉 <input type="number" id="cfTo" value="60" style="width:56px"> 秒</label>
+    <label>來回停頓 <input type="number" id="cfDw" value="300" style="width:64px"> ms</label>
+  </div>
+  <div class="est" id="cfEst"></div>
+  <div class="row"><button class="pri" id="btnApply">套用</button><button id="btnQ">讀狀態 ?</button></div>
+</section>
+
+<section>
+  <h2>③ 點動</h2>
+  <div class="row big" id="jogRow"></div>
+  <div class="row big" id="jogRow2"></div>
+  <div class="row">
+    <label>到角度 <input type="number" id="gotoDeg" value="0"> °</label><button id="btnGo">去</button>
+    <button id="btnZero">此處歸零</button><button id="btnHome">回 0</button>
+    <button id="btnEn">打開輸出（保持）</button>
+  </div>
+  <p class="hint">鍵盤：← → 走 1 全步、Shift+← → 走 1/4 圈、Esc 停止。先在軸上貼一小片膠帶當指針，比較好看。</p>
+</section>
+
+<section>
+  <h2>④ 每圈幾步？（1.8° 還是 0.9°）</h2>
+  <ol><li>軸上貼膠帶、旁邊做記號，按「此處歸零」</li><li>按下面按鈕：用 30 rpm 走「每圈全步」欄位的步數</li><li>膠帶剛好轉一圈回到記號 → 設定對了；只轉半圈 → 改成 400；轉兩圈 → 改成 200</li></ol>
+  <div class="row"><button class="pri" id="btnRev">走 1 圈（依目前設定）</button><button id="btnRevBack">退回 1 圈</button></div>
+  <div class="res" id="revRes">—</div>
+</section>
+
+<section>
+  <h2>⑤ 微步比較（聲音、震動、平順）</h2>
+  <p class="hint">同一個轉速，依序用全步、1/2、1/4、1/8、1/16 各轉 N 圈再轉回來。用耳朵和手指（輕碰外殼）比較。低轉速最容易聽出差別。</p>
+  <div class="row">
+    <label>轉速 <input type="number" id="msRpm" value="30"> rpm</label>
+    <label>每級 <input type="number" id="msRev" value="1" step="0.5" style="width:56px"> 圈</label>
+    <button class="pri" id="btnMs">開始</button>
+  </div>
+  <div class="row"><label>心得 <input type="text" id="msNote" style="width:220px" placeholder="例：全步嗡嗡大聲、1/8 起就很安靜"></label><button id="btnMsRec">記錄</button></div>
+  <div class="res" id="msRes">—</div>
+</section>
+
+<section>
+  <h2>⑥ 速度掃描（共振、失步）</h2>
+  <p class="hint">每個轉速轉 N 圈再回 0。聽到異音、抖動、停住、或回不到記號，就按「這級有問題」。低速那組找共振點，高速那組找最高轉速。加速度欄不是 0 會一起套用（比較有／無加速度能衝到多快）。</p>
+  <div class="row">
+    <label>轉速清單 <input type="text" id="spList" value="30,60,90,120,180,240,300,400,500,600" style="width:230px"></label>
+  </div>
+  <div class="row">
+    <button id="spLow">低速組（共振）</button><button id="spHigh">高速組（極限）</button>
+    <label>每級 <input type="number" id="spRev" value="2" step="0.5" style="width:56px"> 圈</label>
+  </div>
+  <div class="row"><button class="pri" id="btnSp">開始</button><button id="btnSpMark">這級有問題</button></div>
+  <div class="res" id="spRes">—</div>
+</section>
+
+<section>
+  <h2>⑦ 重複性（有沒有掉步）</h2>
+  <p class="hint">做記號 → 開始（自動歸零）→ 正轉 N 圈、反轉 N 圈，重複 k 次 → 看膠帶是不是回到記號。偏掉＝途中有掉步。</p>
+  <div class="row">
+    <label>N <input type="number" id="cyN" value="3" step="0.5" style="width:56px"> 圈</label>
+    <label>k <input type="number" id="cyK" value="5" style="width:56px"></label>
+    <button class="pri" id="btnCy">開始</button>
+  </div>
+  <div class="row"><label>結束時偏移 <input type="number" id="cyOff" step="1"> °</label><button id="btnCyRec">記錄</button></div>
+  <div class="res" id="cyRes">—</div>
+</section>
+
+<section>
+  <h2>⑧ A4988 檢查表（不動的時候照這張量）</h2>
+  <p class="hint">11-12 在 CNC Shield 上兩顆 A4988 都不出力、線圈 0 V，當時查到第 3 列就停了。每一列都要「量到」和「預期」對上才往下。</p>
+  <table class="chk">
+    <tr><th>#</th><th>量什麼（對 GND）</th><th>預期</th></tr>
+    <tr><td>1</td><td>VDD</td><td>約 5 V（Uno 5V）</td></tr>
+    <tr><td>2</td><td>VMOT</td><td>電源電壓（8～35 V）</td></tr>
+    <tr><td>3</td><td>SLEEP、RESET（兩腳短路）</td><td>都約 5 V —— <b>RESET 浮接時不會輸出</b></td></tr>
+    <tr><td>4</td><td>ENABLE（D8）</td><td>按「打開輸出」後 0 V；關閉時 5 V</td></tr>
+    <tr><td>5</td><td>Vref</td><td>照 ① 的計算值</td></tr>
+    <tr><td>6</td><td><b>不接馬達</b>，打開輸出，量 1A–1B、2A–2B</td><td>接近 VMOT（沒負載時電流到不了上限，輸出全開）；<b>0 V＝模組沒輸出</b></td></tr>
+    <tr><td>7</td><td>斷電接馬達，打開輸出，量 1A–1B</td><td>約 I × R（整組約 14 Ω【推】）；接近 VMOT＝線圈開路</td></tr>
+  </table>
+  <p class="hint">⚠ <b>VMOT 有電時絕對不要插拔馬達線</b>，A4988 最常這樣燒掉。</p>
+  <div class="row"><button id="btnEn2">打開輸出</button><button id="btnRel2">關閉輸出</button></div>
+</section>
+
+<section id="log">
+  <h2>序列埠記錄</h2>
+  <div class="row">
+    <input type="text" id="cmdIn" placeholder="直接打指令，例如 m 200、?、us 16" style="flex:1;width:auto">
+    <button id="btnSend">送出</button><button id="btnClr">清除</button><button id="btnSave">存記錄</button>
+  </div>
+  <div id="logbox"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+let port = null, writer = null, reader = null, readDone = null;
+let waiters = [];
+let abort = false;
+let st = {};
+let busySeq = false;
+
+// ---------- 存取設定（只是方便，讀不到也能用） ----------
+const KEYS = ['cuRs','cuWire','cuI','cuVref','cfSpr','cfUs','cfRpm','cfRpm0','cfAcc','cfTo','cfDw','msRpm','msRev','spList','spRev','cyN','cyK'];
+function load(){ try{ const o = JSON.parse(localStorage.getItem('a4988tester')||'{}');
+  KEYS.forEach(k=>{ if(o[k]!==undefined) $(k).value=o[k]; }); if(o.cfHold!==undefined) $('cfHold').checked=o.cfHold; }catch(e){} }
+function save(){ try{ const o={}; KEYS.forEach(k=>o[k]=$(k).value); o.cfHold=$('cfHold').checked;
+  localStorage.setItem('a4988tester',JSON.stringify(o)); }catch(e){} }
+
+// ---------- 換算 ----------
+const spr = () => +$('cfSpr').value;           // 每圈全步
+const usCfg = () => +$('cfUs').value;          // 面板上選的微步
+const usNow = () => st.us || usCfg();          // Uno 目前的微步
+const pps = (rpm, u=usCfg()) => rpm/60*spr()*u; // rpm → 脈衝/秒
+const pulsesPerRev = (u=usNow()) => spr()*u;
+
+// ---------- 記錄 ----------
+function log(s, cls){
+  const box=$('logbox'), d=document.createElement('div');
+  d.textContent=new Date().toTimeString().slice(0,8)+'  '+s; if(cls) d.className=cls; box.appendChild(d);
+  while(box.childNodes.length>2000) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+const note = s => log('── '+s, 'no');
+
+// ---------- 序列埠 ----------
+async function connect(){
+  if(!('serial' in navigator)){ note('這個瀏覽器不支援 Web Serial，請用 Chrome 或 Edge'); return; }
+  if(port){ await disconnect(); return; }
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+  }catch(e){
+    note('連線失敗：'+e.message+(/already open/i.test(e.message)
+      ? '（這個分頁之前的連線沒關乾淨：按 F5 重新整理再連；還不行就拔插 USB）'
+      : '（COM 埠被其他程式佔用？例如 Arduino IDE 序列監控、另一個面板分頁）'));
+    port=null; return;
+  }
+  writer = port.writable.getWriter();
+  $('btnConn').textContent='中斷'; $('pInfo').textContent='等待 Uno 重開…';
+  readDone = readLoop();
+  const r = await waitFor(l=>l.startsWith('a4988_tester ready'), 4000);
+  if(r===null){
+    await raw('');                             // 先送一個換行，清掉開埠時可能收到的雜訊位元組
+    const s = await status();
+    if(s===null) note('Uno 沒有回應 —— 裡面可能不是 a4988_tester，或選錯 COM 埠');
+    else if(!/ us=/.test(s)) note('有回應，但不像 a4988_tester —— 請先燒錄 firmware/a4988_tester');
+  }
+  await applyCfg();
+}
+async function disconnect(){
+  try{ if(reader){ await reader.cancel(); } }catch(e){}
+  try{ if(readDone){ await readDone; } }catch(e){}
+  try{ writer && writer.releaseLock(); }catch(e){}
+  try{ await port.close(); }
+  catch(e){ note('COM 埠沒有正常關閉：'+e.message+'。請關掉這個分頁再重開，或拔插 USB 線。'); }
+  port=null; writer=null; reader=null; readDone=null;
+  $('btnConn').textContent='連線'; $('pInfo').textContent='未連線';
+}
+async function readLoop(){
+  const dec = new TextDecoderStream();
+  const closed = port.readable.pipeTo(dec.writable).catch(()=>{});
+  reader = dec.readable.getReader();
+  let buf='';
+  try{
+    while(true){
+      const {value, done} = await reader.read();
+      if(done) break;
+      buf += value;
+      let i;
+      while((i=buf.indexOf('\n'))>=0){ const l=buf.slice(0,i).replace(/\r$/,''); buf=buf.slice(i+1); if(l) onLine(l); }
+    }
+  }catch(e){ note('讀取中斷：'+e.message); }
+  reader.releaseLock(); await closed;
+}
+function onLine(l){
+  log(l, l.startsWith('err')?'er':'');
+  if(l.startsWith('S ')) parseStatus(l);
+  const m = l.match(/pos=(-?\d+)/); if(m){ st.pos=+m[1]; showPos(); }
+  if(/^(done|stopped)/.test(l)) { st.mv=0; showPills(); }
+  if(l==='auto-release' || l==='ok released'){ st.en=0; showPills(); }
+  if(l==='ok en'){ st.en=1; showPills(); }
+  for(let k=0;k<waiters.length;k++){
+    const w=waiters[k];
+    if(w.pred(l)){ clearTimeout(w.timer); waiters.splice(k,1); w.resolve(l); break; }
+  }
+}
+function waitFor(pred, ms){
+  return new Promise(res=>{
+    const w={pred, resolve:res};
+    w.timer=setTimeout(()=>{ waiters=waiters.filter(x=>x!==w); res(null); }, ms);
+    waiters.push(w);
+  });
+}
+async function raw(cmd){
+  if(!writer){ note('尚未連線'); throw new Error('nc'); }
+  if(cmd) log('> '+cmd,'tx');
+  await writer.write(enc.encode(cmd+'\n'));
+}
+async function send(cmd){
+  const p = waitFor(l=>/^(ok|err)/.test(l), 2000);
+  await raw(cmd);
+  const r = await p;
+  if(r===null) note('指令 "'+cmd+'" 沒有回應');
+  return r;
+}
+async function move(cmd, ms=600000, endRe=/^(done|stopped)/){
+  const d = waitFor(l=>endRe.test(l), ms);
+  const r = await send(cmd);
+  if(!r || r.startsWith('err')) return null;
+  st.mv=1; showPills();
+  return await d;
+}
+async function status(){ const p=waitFor(l=>l.startsWith('S '),1500); await raw('?'); return p; }
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+// ---------- 顯示 ----------
+function parseStatus(l){
+  l.slice(2).split(' ').forEach(kv=>{ const [k,v]=kv.split('='); st[k]=isNaN(+v)?v:+v; });
+  showPos(); showPills();
+  const rpm = st.v/(spr()*st.us)*60;
+  $('pInfo').textContent = `${st.us===1?'全步':'1/'+st.us} · ${st.v} 脈衝/s ≈ ${rpm.toFixed(0)} rpm · 加速 ${st.a}`;
+}
+function showPos(){
+  if(st.pos===undefined) return;
+  const full = st.pos/16, deg = full*360/spr();
+  $('posView').innerHTML = (Number.isInteger(full)?full:full.toFixed(2))+' <small>全步</small>';
+  $('degView').textContent = deg.toFixed(1)+'°　'+(deg/360).toFixed(2)+' 圈';
+}
+function showPills(){
+  $('pEn').textContent = st.en?'輸出開':'輸出關'; $('pEn').className='pill'+(st.en?' on':'');
+  $('pMv').textContent = st.mv?'移動中':'靜止';  $('pMv').className='pill'+(st.mv?' mv':'');
+}
+function showCurrent(){
+  const Rs=+$('cuRs').value, I=+$('cuI').value, vref=+$('cuVref').value, full=$('cuWire').value==='full';
+  const rated = full ? 0.60 : 0.85, R = full ? 14 : 7;
+  let h = `目標 ${I.toFixed(2)} A → Vref 調到 <b>${(I*8*Rs*1000).toFixed(0)} mV</b>`;
+  h += `<br>這顆 Vexta ${full?'整組':'半組'}：建議上限約 ${rated} A【標示 0.85 A 是半組值${full?'，整組 ×0.707':''}】，線圈約 ${R} Ω【推，請實測】`;
+  if(I>rated) h += `<br><span class="w">⚠ 目標超過建議上限，馬達會比額定熱</span>`;
+  if(I>1.0) h += `<br><span class="w">⚠ A4988 沒加散熱片時大約 1 A 就會熱保護</span>`;
+  if(vref>0){
+    const Itrip = vref/1000/(8*Rs);
+    h += `<br>實測 Vref ${vref} mV → 上限 <b>${Itrip.toFixed(2)} A</b>：全步每相 ${(Itrip*0.707).toFixed(2)} A（兩相各 70.7%）、微步峰值 ${Itrip.toFixed(2)} A`;
+    if(Itrip>rated) h += ` <span class="w">← 超過建議上限</span>`;
+  }
+  $('cuEst').innerHTML = h;
+}
+function showCfg(){
+  const p = pps(+$('cfRpm').value);
+  let h = `最高速 = <b>${p.toFixed(0)} 脈衝/秒</b>（${usCfg()===1?'全步':'1/'+usCfg()}、每圈 ${spr()*usCfg()} 脈衝）`;
+  if(p>20000) h += `<br><span class="w">⚠ 超過韌體上限 20000，會被封頂</span>`;
+  else if(p>8000) h += `<br><span class="w">⚠ 超過約 8000 脈衝/秒後 Uno 可能跟不上（每步要算一次加速度），轉速會比設定慢【推，未量】</span>`;
+  $('cfEst').innerHTML = h;
+}
+['cuRs','cuWire','cuI','cuVref'].forEach(k=>$(k).addEventListener('input',()=>{showCurrent();save();}));
+['cfSpr','cfUs','cfRpm'].forEach(k=>$(k).addEventListener('input',()=>{showCfg();showPos();}));
+
+// ---------- 套用設定 ----------
+async function applyCfg(){
+  save(); showCfg();
+  try{
+    await send(`us ${usCfg()}`);
+    await send(`v ${pps(+$('cfRpm').value).toFixed(1)}`);
+    await send(`v0 ${pps(+$('cfRpm0').value).toFixed(1)}`);
+    await send(`a ${pps(+$('cfAcc').value).toFixed(1)}`);
+    await send(`hold ${$('cfHold').checked?1:0}`);
+    await send(`to ${$('cfTo').value}`);
+    await send(`dw ${$('cfDw').value}`);
+    await status();
+  }catch(e){}
+}
+
+async function seq(name, fn){
+  if(busySeq){ note('已有測試在跑，先按停止'); return; }
+  busySeq=true; abort=false; note(name+' 開始');
+  try{ await fn(); note(name+(abort?' 已中止':' 結束')); }
+  catch(e){ if(e.message!=='nc') note(name+' 錯誤：'+e.message); }
+  finally{ busySeq=false; try{ await status(); }catch(e){} }
+}
+async function stop(){ abort=true; try{ await raw('s'); }catch(e){} }
+
+// 以「全步」為單位移動（換成目前微步的脈衝數）
+async function moveFull(n){ return move('m '+Math.round(n*usNow())); }
+async function setRpm(rpm){ await send(`v ${pps(rpm, usNow()).toFixed(1)}`); }
+async function restoreCfg(){ await applyCfg(); }
+
+// ---------- ③ 點動 ----------
+function jogBtn(row, label, fn){ const b=document.createElement('button'); b.textContent=label; b.onclick=fn; $(row).appendChild(b); }
+[['−1 圈',-1],['−¼ 圈',-0.25],['−10 步',null,-10],['−1 步',null,-1],['+1 步',null,1],['+10 步',null,10],['+¼ 圈',0.25],['+1 圈',1]]
+  .forEach(([t,rev,full])=>jogBtn('jogRow', t, ()=>jog(rev!=null? rev*spr() : full)));
+jogBtn('jogRow2','−1 微步',()=>jogRaw(-1)); jogBtn('jogRow2','+1 微步',()=>jogRaw(1));
+async function jog(full){ if(busySeq) return; try{ await moveFull(full); await status(); }catch(e){} }
+async function jogRaw(n){ if(busySeq) return; try{ await move('m '+n); await status(); }catch(e){} }
+$('btnGo').onclick=async()=>{ try{ await move('g '+Math.round(+$('gotoDeg').value/360*spr()*16)); await status(); }catch(e){} };
+$('btnZero').onclick=async()=>{ try{ await send('z'); await status(); }catch(e){} };
+$('btnHome').onclick=async()=>{ try{ await move('g 0'); await status(); }catch(e){} };
+$('btnEn').onclick=$('btnEn2').onclick=async()=>{ try{ await send('e'); await status(); }catch(e){} };
+
+// ---------- ④ 每圈步數 ----------
+$('btnRev').onclick=()=>seq('走 1 圈', async()=>{
+  await setRpm(30); await moveFull(spr()); await restoreCfg();
+  $('revRes').textContent=`已走 ${spr()} 全步（設定為 1 圈）。膠帶剛好一圈 → ${spr()} 步/圈；半圈 → ${spr()*2}；兩圈 → ${spr()/2}`;
+});
+$('btnRevBack').onclick=()=>seq('退回 1 圈', async()=>{ await setRpm(30); await moveFull(-spr()); await restoreCfg(); });
+
+// ---------- ⑤ 微步比較 ----------
+let msLog=[];
+$('btnMs').onclick=()=>seq('微步比較', async()=>{
+  const rpm=+$('msRpm').value, rev=+$('msRev').value;
+  for(const u of [1,2,4,8,16]){
+    if(abort) break;
+    await send('us '+u); st.us=u;
+    await send(`v ${pps(rpm,u).toFixed(1)}`);
+    $('msRes').textContent=`目前 ${u===1?'全步':'1/'+u}，${rpm} rpm（${pps(rpm,u).toFixed(0)} 脈衝/s）`;
+    await move('m '+Math.round(rev*spr()*u)); if(abort) break;
+    await move('m '+Math.round(-rev*spr()*u)); if(abort) break;
+    await sleep(800);
+  }
+  await restoreCfg();
+  $('msRes').textContent=(msLog.length?msLog.map(s=>'• '+s).join('\n')+'\n':'')+'跑完，微步已還原為 ② 的設定';
+});
+$('btnMsRec').onclick=()=>{ const s=`${$('msRpm').value} rpm：${$('msNote').value}`; msLog.push(s); note('微步比較 '+s);
+  $('msRes').textContent=msLog.map(s=>'• '+s).join('\n'); };
+
+// ---------- ⑥ 速度掃描 ----------
+let spCur=null, spMarks=[];
+$('spLow').onclick=()=>{ $('spList').value='10,20,30,40,50,60,80,100,120'; save(); };
+$('spHigh').onclick=()=>{ $('spList').value='60,120,180,240,300,400,500,600,800,1000'; save(); };
+$('btnSp').onclick=()=>seq('速度掃描', async()=>{
+  const list=$('spList').value.split(/[,\s]+/).map(Number).filter(x=>x>0), rev=+$('spRev').value;
+  spMarks=[]; await send('z');
+  for(const rpm of list){
+    if(abort) break;
+    spCur=rpm; await setRpm(rpm);
+    $('spRes').textContent=`目前 ${rpm} rpm（${pps(rpm,usNow()).toFixed(0)} 脈衝/s）`;
+    await moveFull(rev*spr()); if(abort) break;
+    await move('g 0'); if(abort) break;
+    await sleep(1000);
+  }
+  await restoreCfg();
+  $('spRes').textContent=(spMarks.length?'標記有問題的轉速：'+spMarks.join('、')+' rpm':'沒有標記')+`（${usNow()===1?'全步':'1/'+usNow()}、加速 ${$('cfAcc').value} rpm/s）。速度已還原`;
+});
+$('btnSpMark').onclick=()=>{ if(spCur){ spMarks.push(spCur); note('標記有問題 '+spCur+' rpm'); } };
+
+// ---------- ⑦ 重複性 ----------
+let cyLog=[];
+$('btnCy').onclick=()=>seq('重複性', async()=>{
+  await send('z');
+  const n=Math.round(+$('cyN').value*spr()*usNow()), K=+$('cyK').value, t0=Date.now();
+  await move(`c ${n} ${K}`, 1800000, /^(cycle end|stopped)/);
+  $('cyRes').textContent=`走完 ${K} 次 ±${$('cyN').value} 圈，${((Date.now()-t0)/1000).toFixed(1)} s，計數 pos=${st.pos}（應為 0）。請看膠帶偏了幾度並記錄。`;
+});
+$('btnCyRec').onclick=()=>{
+  const rec=`${usNow()===1?'全步':'1/'+usNow()}｜${$('cfRpm').value} rpm 加速 ${$('cfAcc').value}｜±${$('cyN').value}圈×${$('cyK').value}｜偏移 ${$('cyOff').value}°（≈ ${(+$('cyOff').value/360*spr()).toFixed(1)} 全步）`;
+  cyLog.push(rec); $('cyRes').innerHTML=cyLog.map(s=>'• '+s).join('<br>'); note('重複性 '+rec);
+};
+
+// ---------- 其他 ----------
+$('btnConn').onclick=connect;
+$('btnStop').onclick=stop;
+$('btnRel').onclick=$('btnRel2').onclick=async()=>{ abort=true; try{ await send('r'); await status(); }catch(e){} };
+$('btnQuit').onclick=async()=>{
+  abort=true;
+  if(port){ try{ await send('r'); }catch(e){} await disconnect(); note('輸出已關閉，COM 埠已放開'); }
+  else note('沒有連線');
+};
+$('btnApply').onclick=applyCfg;
+$('btnQ').onclick=()=>status().catch(()=>{});
+$('btnSend').onclick=()=>{ const c=$('cmdIn').value.trim(); if(c) raw(c).catch(()=>{}); $('cmdIn').select(); };
+$('cmdIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnSend').click(); });
+$('btnClr').onclick=()=>$('logbox').textContent='';
+$('btnSave').onclick=()=>{
+  const blob=new Blob([[...$('logbox').childNodes].map(d=>d.textContent).join('\n')],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='a4988_tester_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.txt'; a.click();
+};
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT') { if(e.key==='Escape') stop(); return; }
+  if(e.key==='Escape') stop();
+  if(e.key==='ArrowRight') jog(e.shiftKey?spr()/4:1);
+  if(e.key==='ArrowLeft')  jog(e.shiftKey?-spr()/4:-1);
+});
+if(location.protocol==='file:') note('你是直接雙擊打開的。建議在 repo 根目錄執行 serve.cmd，再開 http://127.0.0.1:8765/a4988/（曾遇過 file:// 開法連得上但馬達不動，原因未查明）。');
+load(); showCurrent(); showCfg();
+</script>
+</body>
+</html>

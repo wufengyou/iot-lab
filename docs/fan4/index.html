@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四線風扇測試台</title>
+<!--
+  配 firmware/fan4_tester/fan4_tester.ino（Uno ＋ 5 V 四線筆電風扇）。說明見 units/FAN-PWM-TACH.md。
+  開法：repo 根目錄執行 serve.cmd，瀏覽器開 http://127.0.0.1:8765/fan4/。
+  不用任何外部函式庫：圖表是自己畫在 canvas 上的，離線也能用。
+-->
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --fg:#1d2330; --mut:#677086; --line:#dde1e8;
+  --acc:#2563eb; --accfg:#fff; --warn:#b45309; --bad:#dc2626; --ok:#15803d; --chip:#eef1f6;
+  --s2:#d97706; --grid:#e8ebf0;
+  --mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mut:#959db0; --line:#2c3240;
+    --acc:#4f8cff; --accfg:#fff; --warn:#f59e0b; --bad:#f05252; --ok:#34d399; --chip:#252b36;
+    --s2:#f59e0b; --grid:#262c38;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12151b; --card:#1b1f27; --fg:#e6e9ef; --mut:#959db0; --line:#2c3240;
+  --acc:#4f8cff; --accfg:#fff; --warn:#f59e0b; --bad:#f05252; --ok:#34d399; --chip:#252b36;
+  --s2:#f59e0b; --grid:#262c38;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 system-ui,"Microsoft JhengHei",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);
+  padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font-size:16px;margin:0 6px 0 0}
+.big{font:600 28px var(--mono)} .big small{font-size:13px;color:var(--mut);font-weight:400}
+.pill{padding:2px 9px;border-radius:99px;background:var(--chip);font-size:12px;color:var(--mut)}
+.pill.on{background:var(--ok);color:#fff} .pill.wa{background:var(--warn);color:#fff}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px;padding:14px 16px;max-width:1400px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+section.wide{grid-column:1/-1}
+section h2{font-size:15px;margin:0 0 6px;display:flex;gap:8px;align-items:center}
+section h2 .done{color:var(--ok);font-size:13px;font-weight:400}
+p.hint{margin:4px 0 8px;color:var(--mut);font-size:12.8px}
+details{margin:8px 0 4px;border-left:3px solid var(--acc);padding:2px 10px;background:var(--bg);border-radius:0 6px 6px 0}
+details summary{cursor:pointer;color:var(--acc);font-size:13px}
+details p,details li{font-size:12.8px;color:var(--fg)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+label{display:flex;gap:4px;align-items:center;color:var(--mut);font-size:12.8px}
+input[type=number],input[type=text],select{width:76px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;
+  background:var(--bg);color:var(--fg);font:13px var(--mono)}
+input[type=range]{flex:1;min-width:160px}
+button{padding:6px 11px;border:1px solid var(--line);border-radius:7px;background:var(--chip);color:var(--fg);
+  cursor:pointer;font:inherit;font-size:13px}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+button.stop{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.res{font:13px var(--mono);background:var(--chip);border-radius:6px;padding:6px 9px;margin-top:6px;white-space:pre-wrap}
+canvas{width:100%;height:220px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin-top:6px}
+table{border-collapse:collapse;width:100%;font:12.5px var(--mono);margin-top:6px}
+th,td{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}
+th{color:var(--mut);font-weight:500}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;padding:4px 10px;border-radius:99px;background:var(--chip);font-size:12.8px;cursor:pointer}
+.steps li::before{content:counter(s) " ";font-weight:600;color:var(--acc)}
+.steps li.ok{background:var(--ok);color:#fff} .steps li.ok::before{content:"✓ ";color:#fff}
+.wire{font:12.5px var(--mono)}
+svg text{font-family:system-ui,"Microsoft JhengHei",sans-serif}
+#logbox{height:200px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;
+  padding:6px 8px;font:12px/1.45 var(--mono);white-space:pre-wrap}
+#logbox .tx{color:var(--acc)} #logbox .er{color:var(--bad)} #logbox .no{color:var(--warn)}
+.warnbox{border:1px solid var(--warn);border-radius:8px;padding:6px 10px;color:var(--warn);font-size:12.8px;margin:6px 0}
+@media (max-width:520px){ main{grid-template-columns:1fr;padding:12px} header{padding:8px 12px} .big{font-size:22px} }
+</style>
+</head>
+<body>
+<header>
+  <h1>四線風扇測試台</h1>
+  <button id="btnConn" class="pri">連線</button>
+  <span class="big" id="rpmView">— <small>rpm</small></span>
+  <span class="big" id="dutyView" style="font-size:18px">— <small>%</small></span>
+  <span class="pill" id="pOut" title="D9 有沒有在輸出 PWM">PWM 未輸出</span>
+  <span class="pill" id="pInfo">未連線</span>
+  <button id="btnMin" title="佔空比 0 %">最低 0 %</button>
+  <button id="btnMax" title="佔空比 100 %">全速 100 %</button>
+  <button class="stop" id="btnAbort" title="中止正在跑的自動測試（快捷鍵 Esc）">■ 中止測試</button>
+  <button id="btnQuit" title="風扇調到 0 %、放開 COM 埠">結束使用</button>
+</header>
+
+<main>
+<section class="wide">
+  <h2>新手流程：照順序做，做完的會打勾</h2>
+  <ul class="steps" id="steps">
+    <li data-go="s1">認識四條線</li><li data-go="s2">接線辨識</li><li data-go="s3">手動控制</li>
+    <li data-go="s4">PWM→轉速曲線</li><li data-go="s5">起轉／停轉點</li><li data-go="s6">反應時間</li>
+    <li data-go="s7">PWM 頻率實驗</li><li data-go="s8">斷線保護</li>
+  </ul>
+  <p class="hint">每一節下面的「為什麼？」可以展開看原理。數字旁邊寫「規範值」的是 Intel 四線風扇規範的典型值，你手上這顆不一定一樣 —— 這個測試台就是要量出它真正的數字。</p>
+</section>
+
+<section id="s1">
+  <h2>① 認識四條線 <span class="done" id="d1"></span></h2>
+  <svg viewBox="0 0 360 180" width="100%" role="img" aria-label="四線風扇接到 Uno 的接線圖">
+    <rect x="10" y="20" width="90" height="140" rx="10" fill="none" stroke="currentColor" opacity=".5"/>
+    <text x="55" y="14" text-anchor="middle" font-size="12" fill="currentColor">風扇</text>
+    <circle cx="55" cy="90" r="30" fill="none" stroke="currentColor" opacity=".35"/>
+    <g font-size="12">
+      <line x1="100" y1="40"  x2="250" y2="40"  stroke="#dc2626" stroke-width="3"/><text x="106" y="34" fill="#dc2626">+5 V（電源）</text>
+      <line x1="100" y1="75"  x2="250" y2="75"  stroke="#6b7280" stroke-width="3"/><text x="106" y="69" fill="currentColor">GND（地）</text>
+      <line x1="100" y1="110" x2="250" y2="110" stroke="#d97706" stroke-width="3"/><text x="106" y="104" fill="#d97706">FG 測速（風扇→Uno）</text>
+      <line x1="100" y1="145" x2="250" y2="145" stroke="#2563eb" stroke-width="3"/><text x="106" y="139" fill="#2563eb">PWM 控制（Uno→風扇）</text>
+      <rect x="190" y="138" width="30" height="14" fill="var(--card)" stroke="#2563eb"/><text x="205" y="149" text-anchor="middle" font-size="9" fill="#2563eb">1kΩ</text>
+    </g>
+    <rect x="250" y="20" width="100" height="140" rx="6" fill="none" stroke="currentColor" opacity=".5"/>
+    <text x="300" y="14" text-anchor="middle" font-size="12" fill="currentColor">Arduino Uno</text>
+    <g font-size="12" fill="currentColor"><text x="258" y="44">5V</text><text x="258" y="79">GND</text><text x="258" y="114">D2</text><text x="258" y="149">D9</text></g>
+  </svg>
+  <p class="hint">顏色<b>沒有統一標準</b>（筆電風扇尤其亂）。常見是 紅＝+5 V、黑＝GND、黃或白＝FG、藍＝PWM，但一定要用下面的方法確認。</p>
+  <details><summary>為什麼？兩條電源 ＋ 兩條訊號</summary>
+    <p>是的，四線就是 <b>兩條電源（+5 V、GND）＋ 一條回饋（FG，也叫 tach／測速）＋ 一條控制（PWM）</b>。</p>
+    <ul>
+      <li><b>電源一直是滿的 5 V</b>，馬達的控制晶片一直有電 —— 這是四線和三線風扇最大的不同。三線風扇要調速只能切電源，切的時候測速晶片也斷電，所以轉速會讀亂。</li>
+      <li><b>PWM</b>：Uno 每秒送 25000 次（規範值 25 kHz）高低方波，「高」的時間比例＝佔空比。風扇裡的晶片看比例決定轉多快。風扇內部已經把這條線上拉，所以<b>線斷了＝全速</b>（散熱失效時寧可吵也不要燒）。</li>
+      <li><b>FG</b>：風扇每轉一圈把線拉低 2 次（規範值，每圈 2 脈衝）。它是「開集極」：只會拉低、不會推高，高電位要 Uno 這邊的上拉電阻提供。</li>
+      <li>為什麼 PWM 串 1 kΩ：萬一把 +5 V 或 GND 接到 D9，電阻把電流限在 5 mA，Uno 的腳不會燒。<b>它只是保險</b>：沒有的話用 220～470 Ω，或在 ② 確認過哪條是 PWM 後直接接 D9。<b>不要大於 1 kΩ</b>：電阻會和風扇內部上拉分壓，太大時 Uno 送「低」風扇卻讀到 1 V 以上，以為一直是高 → 一直全速（內部上拉大小是推論，未量）。驗證：③ 拉到 0 %，轉速要明顯下降。</li>
+    </ul>
+  </details>
+  <div class="warnbox">⚠ 先看風扇標籤：電壓要 5 V、電流 ≤ 0.4 A 才能直接吃 Uno 的 5V（USB 上限 0.5 A）。超過就用外部 5 V 電源，<b>電源的 − 一定要接 Uno 的 GND（共地）</b>
+    —— 11-16 沒共地，訊號線上每秒冒出 3 萬多個假邊緣，量什麼都不準。<br>
+    ⚠ 最可靠的認線法：撕開風扇中間的貼紙，電路板上焊線的旁邊常印有 <b>V+／GND／FG／PWM</b>（或 VCC／FG／PWM）。</div>
+  <div class="row"><button id="btnS1">我已確認 +5 V 和 GND 是哪兩條</button></div>
+</section>
+
+<section id="s2">
+  <h2>② 接線辨識：哪條是 FG、哪條是 PWM？ <span class="done" id="d2"></span></h2>
+  <p class="hint">接法：+5 V → 5V、GND → GND；另外兩條不確定的線，一條接 <b>D2</b>、一條接 <b>D3</b>（順序隨便），D9 先不接。風扇應該會全速轉（PWM 線浮空＝全速）。然後按「開始辨識」。</p>
+  <div class="row"><button class="pri" id="btnId">開始辨識（約 1 秒）</button></div>
+  <table id="idTab"><thead><tr><th></th><th>上拉關：濾波後下降緣（原始）／高電位比例</th><th>上拉開：濾波後下降緣（原始）／高電位比例</th><th>判斷</th></tr></thead>
+    <tbody><tr><td>D2</td><td>—</td><td>—</td><td>—</td></tr><tr><td>D3</td><td>—</td><td>—</td><td>—</td></tr></tbody></table>
+  <div class="res" id="idRes">—</div>
+  <details><summary>為什麼？怎麼從電位分辨</summary>
+    <p>Uno 量兩次，每次 0.5 秒：一次關掉內部上拉、一次打開。</p>
+    <ul>
+      <li><b>FG 線</b>：上拉打開後，風扇每轉半圈拉低一次 → 會數到很多下降緣、高電位約一半時間。上拉關掉時它沒人推高，通常是一直低（有些風扇內建上拉，那就兩次都會跳）。</li>
+      <li><b>PWM 線</b>：風扇自己把它上拉 → 兩次都是<b>穩定高電位、沒有下降緣</b>。</li>
+      <li><b>沒接好</b>：上拉關時亂跳或亂飄，上拉開時穩定高 —— 跟 PWM 線的差別就在「上拉關」那一欄。</li>
+    </ul>
+  </details>
+  <p class="hint">辨識完：把 FG 那條接 <b>D2</b>、PWM 那條經 1 kΩ（沒有就用 220～470 Ω 或直接接）接 <b>D9</b>，D3 空著。</p>
+</section>
+
+<section id="s3">
+  <h2>③ 手動控制 <span class="done" id="d3"></span></h2>
+  <div class="row"><label style="flex:1">佔空比 <input type="range" id="slD" min="0" max="100" step="1" value="50"></label>
+    <input type="number" id="numD" min="0" max="100" step="0.5" value="50" style="width:64px"><span class="wire">%</span>
+    <button class="pri" id="btnSetD">送出</button></div>
+  <div class="row">
+    <label>每圈脈衝 PPR <select id="cfPpr"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+    <label>扇葉片數 <input type="number" id="cfBlades" value="37" style="width:56px"></label>
+    <label><input type="checkbox" id="cfPu" checked> D2 內部上拉</label>
+    <label>雜訊濾波 <select id="cfFl"><option value="0">0（不濾：每個下降緣都算）</option><option value="100">100 µs</option><option value="300" selected>300 µs</option><option value="1000">1000 µs</option></select></label>
+  </div>
+  <canvas id="cvLive"></canvas>
+  <div class="res" id="liveRes">轉速 — rpm ｜ FG 頻率 — Hz ｜ 被濾掉的假邊緣 —</div>
+  <details><summary>為什麼？rpm 怎麼算、PPR、假邊緣</summary>
+    <ul>
+      <li>rpm ＝ FG 頻率 × 60 ÷ PPR。PPR 填錯，轉速就差整數倍（2 填成 1 → 讀數變兩倍）。要確認 PPR，用手機慢動作拍扇葉、或對照風扇型錄的額定轉速。</li>
+      <li><b>扇葉在殼裡看不到時用聽的</b>：每片扇葉經過出風口就「噗」一下，所以聲音裡有一個突出的頻率＝每秒轉幾圈 × 扇葉片數。手機裝頻譜分析 App（Android：Spectroid；iPhone：SpectrumView），靠近出風口找最尖的峰，和上面算出的兩個數字比。⚠ 聲音也有 2 倍、3 倍的「泛音」：<b>要看有沒有比較低的那一根</b>，最低那根才是基頻；再換個佔空比，峰值應該跟著轉速等比例移動。</li>
+      <li>「雜訊」：11-16 實測 FG 線上疊著每秒 3 萬多根的窄尖刺。當時推論是風扇內部驅動晶片造成的 —— <b>錯</b>：真正原因是風扇電源沒和 Uno 共地，接上共地線後雜訊歸零。濾波仍然值得留著，用來擋偶發的尖刺。濾波的做法：Uno 每 0.1 ms 看一次腳位，<b>新電位要連續維持設定的時間才算數</b> —— 尖刺不到 1 µs 撐不過去，真的測速脈衝低電位至少 2.5 ms。<b>濾波改 0 試試看</b>：轉速會變成幾萬 rpm 的假值，「被濾掉」的數字就是雜訊有多少。</li>
+      <li>把「內部上拉」取消勾選：FG 線沒人推高，轉速應該變 0 或亂跳 —— 這就是開集極輸出需要上拉的證據。</li>
+    </ul>
+  </details>
+</section>
+
+<section id="s4">
+  <h2>④ PWM → 轉速曲線 <span class="done" id="d4"></span></h2>
+  <p class="hint">自動從高到低一格一格調佔空比，每格等轉速穩定再取平均。整個大約 1 分鐘。</p>
+  <div class="row">
+    <label>從 <input type="number" id="swHi" value="100" style="width:56px"></label>
+    <label>到 <input type="number" id="swLo" value="0" style="width:56px"></label>
+    <label>每格 <input type="number" id="swStep" value="10" style="width:56px"> %</label>
+    <label>每格等 <input type="number" id="swWait" value="4" style="width:48px"> 秒</label>
+    <button class="pri" id="btnSw">開始</button><button id="btnSwCsv">下載 CSV</button>
+  </div>
+  <canvas id="cvSw"></canvas>
+  <div class="res" id="swRes">—</div>
+  <details><summary>為什麼？看曲線要看什麼</summary>
+    <ul>
+      <li><b>不是一條斜直線</b>：很多風扇低於某個佔空比（例如 20 %）就不再變慢，停在「最低轉速」；有些則會直接停。規範允許兩種做法。</li>
+      <li>曲線上段變平＝快到馬達物理上限；中段的斜率決定你寫溫控程式時「調 1 % 轉速變多少」。</li>
+      <li>先等再量：風扇有慣性，剛改佔空比時轉速還在追，所以每格先等一陣子，只取最後 1 秒的平均。</li>
+    </ul>
+  </details>
+</section>
+
+<section id="s5">
+  <h2>⑤ 起轉點與停轉點 <span class="done" id="d5"></span></h2>
+  <p class="hint">先從 0 % 每次加 1 % 找「開始轉」的那格，再從那格往上加 15 % 後每次減 1 % 找「停下來」的那格。0 % 仍在轉的風扇會直接告訴你「有最低轉速」。</p>
+  <div class="row"><label>每格等 <input type="number" id="hyWait" value="2" style="width:48px"> 秒</label><button class="pri" id="btnHy">開始</button></div>
+  <div class="res" id="hyRes">—</div>
+  <details><summary>為什麼？起轉和停轉不是同一個數字</summary>
+    <p>靜止的扇葉要克服<b>靜摩擦</b>才能開始轉，已經在轉的只要克服較小的<b>動摩擦</b>，所以起轉佔空比通常比停轉高 —— 這叫<b>遲滯</b>。寫溫控時：要讓風扇從停止啟動，先給一下高一點的佔空比「踢」一下，再降回目標值。</p>
+  </details>
+</section>
+
+<section id="s6">
+  <h2>⑥ 反應時間（階躍響應） <span class="done" id="d6"></span></h2>
+  <p class="hint">先停在低速，突然跳到 100 %，記錄轉速每 0.1 秒的變化；再突然跳回低速。</p>
+  <div class="row">
+    <label>低速 <input type="number" id="stLo" value="30" style="width:56px"> %</label>
+    <label>每段 <input type="number" id="stSec" value="6" style="width:48px"> 秒</label>
+    <button class="pri" id="btnStep">開始</button>
+  </div>
+  <canvas id="cvStep"></canvas>
+  <div class="res" id="stepRes">—</div>
+  <details><summary>為什麼？「到 90 % 要多久」</summary>
+    <p>轉速不會瞬間跳過去：扇葉有慣性、控制晶片也會限制加速電流。從開始變化到走完 90 % 差距的時間叫<b>上升時間</b>。溫控程式的更新週期如果比這個短很多，就只是在追自己的尾巴 —— 這個數字告訴你控制迴圈不用跑太快。減速通常比加速慢（只靠空氣阻力煞車）。</p>
+  </details>
+</section>
+
+<section id="s7">
+  <h2>⑦ PWM 頻率實驗 <span class="done" id="d7"></span></h2>
+  <p class="hint">佔空比固定，只換 PWM 頻率。<b>耳朵靠近聽</b>，同時看轉速有沒有變、③ 的「假邊緣」有沒有變多。做完記得按回 25 kHz。</p>
+  <div class="row" id="frRow"></div>
+  <div class="res" id="frRes">目前 25000 Hz</div>
+  <details><summary>為什麼？為什麼規範要 25 kHz</summary>
+    <ul>
+      <li>人耳大約聽到 20 kHz；低於這個頻率，PWM 讓風扇裡的線圈或電路板跟著振動，就會聽到「嗶～」或「嗡～」。25 kHz 剛好在耳朵聽不到的地方。</li>
+      <li>風扇晶片是照 25 kHz 設計來「讀」佔空比的；頻率差太多，有的會讀錯、轉速變怪 —— 這要靠你量，各家不同。</li>
+      <li>Arduino 內建的 <code>analogWrite()</code> 在 D9 只有 490 Hz，所以韌體自己設定 Timer1 產生 25 kHz。</li>
+    </ul>
+  </details>
+</section>
+
+<section id="s8">
+  <h2>⑧ 斷線保護：放開 PWM 線 <span class="done" id="d8"></span></h2>
+  <p class="hint">先用 ③ 調到 20 % 左右，再按「放開 D9」：Uno 不再驅動這條線，等於線斷了。風扇應該自己衝到全速。</p>
+  <div class="row"><button class="pri" id="btnFree">放開 D9（模擬斷線）</button><button id="btnBack">恢復 20 %</button></div>
+  <div class="res" id="frzRes">—</div>
+  <details><summary>為什麼？「失效時要往安全的方向失效」</summary>
+    <p>主機板當機、線被扯斷時，PWM 線沒人驅動，風扇內部的上拉把它拉成高電位＝100 % 佔空比＝全速。電腦寧可吵也不要燒掉，這是刻意的設計（fail-safe）。韌體開機時也是這個狀態，所以一上電風扇就全速是正常的。</p>
+  </details>
+</section>
+
+<section class="wide">
+  <h2>序列埠記錄</h2>
+  <div class="row">
+    <input type="text" id="cmdIn" placeholder="直接打指令，例如 d 35、? 、f 25000、id" style="flex:1;width:auto">
+    <button id="btnSend">送出</button><button id="btnClr">清除</button><button id="btnSave">存記錄</button>
+    <label><input type="checkbox" id="cfShowR"> 顯示每 0.2 秒的 R 行</label>
+  </div>
+  <div id="logbox"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+let port=null, writer=null, reader=null, readDone=null;
+let waiters=[], abort=false, busy=false;
+let st={};                 // 最近一次 S
+let live=[];               // [t秒, rpm] 最近 30 秒
+let rHook=null;            // 自動測試要收 R 行時掛在這
+const STREAM_MS = 200;
+
+// ---------- 設定與進度存在瀏覽器（只是方便，讀不到也能用） ----------
+const KEYS=['numD','cfPpr','cfFl','cfBlades','swHi','swLo','swStep','swWait','hyWait','stLo','stSec'];
+let doneSet=new Set();
+function load(){ try{ const o=JSON.parse(localStorage.getItem('fan4tester')||'{}');
+  KEYS.forEach(k=>{ if(o[k]!==undefined) $(k).value=o[k]; }); if(o.cfPu!==undefined) $('cfPu').checked=o.cfPu;
+  (o.done||[]).forEach(markDone); }catch(e){} $('slD').value=$('numD').value; }
+function save(){ try{ const o={}; KEYS.forEach(k=>o[k]=$(k).value); o.cfPu=$('cfPu').checked; o.done=[...doneSet];
+  localStorage.setItem('fan4tester',JSON.stringify(o)); }catch(e){} }
+function markDone(n, txt){
+  doneSet.add(n); const li=document.querySelector(`#steps li[data-go="s${n}"]`); if(li) li.classList.add('ok');
+  $('d'+n).textContent = '✓ '+(txt||'做過了'); save();
+}
+document.querySelectorAll('#steps li').forEach(li=>li.onclick=()=>$(li.dataset.go).scrollIntoView({behavior:'smooth',block:'start'}));
+
+// ---------- 記錄 ----------
+function log(s, cls){
+  const box=$('logbox'), d=document.createElement('div');
+  d.textContent=new Date().toTimeString().slice(0,8)+'  '+s; if(cls) d.className=cls; box.appendChild(d);
+  while(box.childNodes.length>2000) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+const note = s => log('── '+s, 'no');
+
+// ---------- 序列埠 ----------
+async function connect(){
+  if(!('serial' in navigator)){ note('這個瀏覽器不支援 Web Serial，請用 Chrome 或 Edge'); return; }
+  if(port){ await disconnect(); return; }
+  try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); }
+  catch(e){
+    note('連線失敗：'+e.message+(/already open/i.test(e.message)
+      ? '（這個分頁之前的連線沒關乾淨：按 F5 重新整理再連；不行就拔插 USB）'
+      : '（COM 埠被別的程式佔用？例如 Arduino IDE 序列埠監控、或另一個面板分頁）'));
+    port=null; return;
+  }
+  writer=port.writable.getWriter();
+  $('btnConn').textContent='中斷'; $('pInfo').textContent='等待 Uno…';
+  readDone=readLoop();
+  const r=await waitFor(l=>l.startsWith('fan4_tester ready'),4000);
+  if(r===null){   // CH340 相容板開埠不重開機（11-15 d3 踩過）→ 直接問狀態
+    const s=await status();
+    if(s===null){ note('Uno 沒有回應 —— 裡面可能不是 fan4_tester（照 README 第 3 節燒錄），或選錯 COM 埠'); return; }
+    if(!/ ppr=/.test(s)){ note('有回應但不像 fan4_tester（可能是步進測試台的韌體）—— 請照 README 第 3 節燒錄'); return; }
+  }
+  await applyCfg();
+}
+async function disconnect(){
+  try{ if(reader) await reader.cancel(); }catch(e){}
+  try{ if(readDone) await readDone; }catch(e){}
+  try{ writer && writer.releaseLock(); }catch(e){}
+  try{ await port.close(); }catch(e){ note('COM 埠沒有正常關閉：'+e.message+'。請關掉分頁重開，或拔插 USB。'); }
+  port=null; writer=null; reader=null; readDone=null;
+  $('btnConn').textContent='連線'; $('pInfo').textContent='未連線';
+}
+async function readLoop(){
+  const dec=new TextDecoderStream();
+  const closed=port.readable.pipeTo(dec.writable).catch(()=>{});
+  reader=dec.readable.getReader(); let buf='';
+  try{ while(true){
+    const {value,done}=await reader.read(); if(done) break; buf+=value; let i;
+    while((i=buf.indexOf('\n'))>=0){ const l=buf.slice(0,i).replace(/\r$/,''); buf=buf.slice(i+1); if(l) onLine(l); }
+  } }catch(e){ note('讀取中斷：'+e.message); }
+  reader.releaseLock(); await closed;
+}
+function kv(s){ const o={}; s.split(' ').forEach(p=>{ const [k,v]=p.split('='); if(v!==undefined) o[k]=isNaN(+v)?v:+v; }); return o; }
+function onLine(l){
+  if(l.startsWith('R ')){
+    const o=kv(l.slice(2)); if($('cfShowR').checked) log(l);
+    onR(o); if(rHook) rHook(o);
+  } else {
+    log(l, l.startsWith('err')?'er':'');
+    if(l.startsWith('S ')){ Object.assign(st,kv(l.slice(2))); showSt(); }
+  }
+  for(let k=0;k<waiters.length;k++){ const w=waiters[k];
+    if(w.pred(l)){ clearTimeout(w.timer); waiters.splice(k,1); w.resolve(l); break; } }
+}
+function waitFor(pred,ms){ return new Promise(res=>{ const w={pred,resolve:res};
+  w.timer=setTimeout(()=>{ waiters=waiters.filter(x=>x!==w); res(null); },ms); waiters.push(w); }); }
+async function raw(cmd){ if(!writer){ note('尚未連線'); throw new Error('nc'); } log('> '+cmd,'tx'); await writer.write(enc.encode(cmd+'\n')); }
+async function send(cmd){ const p=waitFor(l=>/^(ok|err)/.test(l),2000); await raw(cmd); const r=await p;
+  if(r===null) note('指令 "'+cmd+'" 沒有回應'); return r; }
+async function status(){ const p=waitFor(l=>l.startsWith('S '),1500); await raw('?'); return p; }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function setDuty(d){ d=Math.max(0,Math.min(100,+d)); await send('d '+d); st.duty=d; st.out=1; showSt(); }
+
+async function applyCfg(){
+  save();
+  try{
+    await send('ppr '+$('cfPpr').value);
+    await send('pu '+($('cfPu').checked?1:0));
+    await send('fl '+$('cfFl').value);
+    await send('st '+STREAM_MS);
+    await status();
+  }catch(e){}
+}
+
+// ---------- 顯示 ----------
+function showSt(){
+  $('dutyView').innerHTML = st.out ? (+st.duty).toFixed(1)+' <small>%</small>' : '放開 <small>（全速）</small>';
+  $('pOut').textContent = st.out ? 'PWM 輸出中' : 'D9 放開＝全速'; $('pOut').className='pill'+(st.out?' on':' wa');
+  if(st.f!==undefined) $('pInfo').textContent=`${st.f} Hz · PPR ${st.ppr} · 上拉 ${st.pu?'開':'關'} · 濾波 ${st.fl} µs`;
+}
+let t0=null, lastRej=0;
+function onR(o){
+  if(t0===null) t0=o.t; const t=(o.t-t0)/1000;
+  live.push([t,o.rpm]); while(live.length && live[0][0]<t-30) live.shift();
+  $('rpmView').innerHTML=o.rpm+' <small>rpm</small>';
+  lastRej=o.rej;
+  $('liveRes').textContent=`轉速 ${o.rpm} rpm ｜ FG 頻率 ${(o.rpm*(+$('cfPpr').value)/60).toFixed(1)} Hz ｜ 這 0.2 秒被濾掉的假邊緣 ${o.rej}`
+    + (o.rpm===0?'\n轉速 0：風扇停了、FG 沒接到 D2、或上拉沒開。':'')
+    // 11-17 加：GC056015VH-A 查不到規格書、扇葉在殼裡看不到 → 用手機頻譜 App 聽「扇葉通過頻率」驗 PPR
+    + (o.rpm>0 && +$('cfBlades').value>0 ? (()=>{ const B=+$('cfBlades').value, P=+$('cfPpr').value, f=o.rpm/60*B;
+        return `\n扇葉聲應在 ${Math.round(f)} Hz（若 PPR 設錯、實際是 ${P===2?1:P*2}：會在 ${Math.round(P===2?f*2:f/2)} Hz）`; })() : '');
+  if(o.d>=0){ st.duty=o.d; st.out=1; } else st.out=0;
+  showSt(); drawLive();
+}
+
+// ---------- 小型折線圖（自己畫，不靠外部函式庫） ----------
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function chart(cv, series, o){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
+  const L=52,R=12,T=12,B=30, pw=W-L-R, ph=H-T-B;
+  let xs=[],ys=[]; series.forEach(s=>s.pts.forEach(p=>{xs.push(p[0]);ys.push(p[1]);}));
+  const x0=o.x0??Math.min(...xs,0), x1=o.x1??Math.max(...xs,1);
+  const y0=0, y1=Math.max(...ys,100)*1.1;
+  const X=x=>L+(x-x0)/(x1-x0||1)*pw, Y=y=>T+ph-(y-y0)/(y1-y0||1)*ph;
+  g.font='11px system-ui'; g.fillStyle=css('--mut'); g.strokeStyle=css('--grid'); g.lineWidth=1;
+  for(let i=0;i<=4;i++){ const y=y0+(y1-y0)*i/4, py=Y(y); g.beginPath(); g.moveTo(L,py); g.lineTo(W-R,py); g.stroke();
+    g.textAlign='right'; g.fillText(Math.round(y),L-6,py+4); }
+  for(let i=0;i<=5;i++){ const x=x0+(x1-x0)*i/5; g.textAlign='center'; g.fillText(+x.toFixed(1),X(x),H-B+16); }
+  g.textAlign='left'; g.fillText(o.yl||'',4,T+2); g.textAlign='right'; g.fillText(o.xl||'',W-R,H-4);
+  series.forEach(s=>{ if(!s.pts.length) return; g.strokeStyle=s.color; g.fillStyle=s.color; g.lineWidth=2; g.beginPath();
+    s.pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]))); g.stroke();
+    if(s.dots) s.pts.forEach(p=>{ g.beginPath(); g.arc(X(p[0]),Y(p[1]),3,0,7); g.fill(); }); });
+  (o.marks||[]).forEach(m=>{ g.strokeStyle=css('--mut'); g.setLineDash([4,4]); g.beginPath(); g.moveTo(X(m.x),T); g.lineTo(X(m.x),T+ph); g.stroke(); g.setLineDash([]);
+    g.fillStyle=css('--mut'); g.textAlign='left'; g.fillText(m.t,X(m.x)+4,T+12); });
+}
+function drawLive(){ const t=live.length?live[live.length-1][0]:30; chart($('cvLive'),[{pts:live,color:css('--acc')}],{x0:Math.max(0,t-30),x1:Math.max(30,t),xl:'秒',yl:'rpm'}); }
+
+// ---------- 自動測試共用 ----------
+async function seq(name,fn){
+  if(busy){ note('已有測試在跑，先按中止'); return; }
+  if(!writer){ note('尚未連線'); return; }
+  busy=true; abort=false; note(name+' 開始');
+  try{ await fn(); note(name+(abort?' 已中止':' 結束')); }
+  catch(e){ if(e.message!=='nc') note(name+' 錯誤：'+e.message); }
+  finally{ busy=false; rHook=null; }
+}
+// 收 sec 秒的 R 行，回傳 rpm 陣列（可被中止）
+async function collect(sec){ const arr=[]; rHook=o=>arr.push(o); const end=Date.now()+sec*1000;
+  while(Date.now()<end && !abort) await sleep(50); rHook=null; return arr; }
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+
+// ② 接線辨識
+function judge(e0,h0,e1,h1){
+  if(e1>=5 && h1>5 && h1<95) return 'FG（測速）';
+  // 11-16 實測：D2 什麼都沒接時，上拉關也讀到 100 % 高（空腳殘留電荷）→ 這個型態「PWM」與「沒接」分不開，只能當候選
+  if(e1===0 && h1>=95 && h0>=95 && e0===0) return 'PWM（或沒接：空腳也可能讀成穩定高）';
+  if(e1===0 && h1>=95) return '沒接 或 浮空';
+  if(h1<5) return '接到 GND？';
+  return '看不出來';
+}
+$('btnId').onclick=()=>seq('接線辨識',async()=>{
+  const p=waitFor(l=>l.startsWith('ID '),3000); await send('id'); const l=await p;
+  if(!l){ $('idRes').textContent='沒有收到結果'; return; }
+  // 11-16 第一版只回原始下降緣（e），實測兩條線都有每秒 3 萬多根雜訊 → 判斷改用濾波後的（f），原始的只顯示給人看
+  const mm=l.match(/nopu d2_e=(\d+) d2_f=(\d+) d2_h=(\d+) d3_e=(\d+) d3_f=(\d+) d3_h=(\d+) pu d2_e=(\d+) d2_f=(\d+) d2_h=(\d+) d3_e=(\d+) d3_f=(\d+) d3_h=(\d+)/);
+  if(!mm){ $('idRes').textContent='回應格式不對 —— Uno 上的 fan4_tester 是舊版，請重燒（README 第 3 節）'; return; }
+  const [r0,f0,h0,r1,f1,h1,r2,f2,h2,r3,f3,h3]=mm.slice(1).map(Number);   // 上拉關 D2、D3，上拉開 D2、D3
+  const m=[f0,h0,f1,h1,f2,h2,f3,h3];
+  const j2=judge(m[0],m[1],m[4],m[5]), j3=judge(m[2],m[3],m[6],m[7]);
+  const noisy=Math.max(r0,r1,r2,r3)>200;
+  $('idTab').tBodies[0].innerHTML=
+    `<tr><td>D2</td><td>${f0}（${r0}）／${h0} %</td><td>${f2}（${r2}）／${h2} %</td><td><b>${j2}</b></td></tr>`+
+    `<tr><td>D3</td><td>${f1}（${r1}）／${h1} %</td><td>${f3}（${r3}）／${h3} %</td><td><b>${j3}</b></td></tr>`;
+  if(noisy) note('原始下降緣很多（括號內）＝線上有高頻雜訊；判斷用的是濾波後的數字');
+  const fg=j2.startsWith('FG')?'D2':j3.startsWith('FG')?'D3':null, pw=j2.startsWith('PWM')?'D2':j3.startsWith('PWM')?'D3':null;
+  if(fg&&pw){ $('idRes').textContent=`接在 ${fg} 的是 FG、接在 ${pw} 的是 PWM。\n下一步：FG 那條留在／改到 D2；PWM 那條改接 1 kΩ → D9。換好後到 ③。`
+      +`\n（上拉開時 0.5 秒數到 ${fg==='D2'?m[4]:m[6]} 個下降緣 → 粗估 ${Math.round((fg==='D2'?m[4]:m[6])*2*60/2)} rpm，以 PPR 2 計）`; markDone(2,`FG=${fg}、PWM=${pw}`); }
+  else if(fg) $('idRes').textContent=`找到 FG 在 ${fg}，但另一條不像 PWM（${fg==='D2'?j3:j2}）。檢查它有沒有插好；風扇若內部沒上拉 PWM，這裡會顯示「沒接或浮空」—— 那就用排除法。`;
+  else $('idRes').textContent='沒找到 FG。先確認風扇有在轉（有轉才有脈衝），以及 +5 V／GND 接對。';
+});
+
+// ③ 手動
+$('slD').oninput=()=>{ $('numD').value=$('slD').value; };
+let slTimer=null;
+$('slD').onchange=()=>{ clearTimeout(slTimer); slTimer=setTimeout(()=>setDuty($('slD').value).then(()=>{ save(); markDone(3); }).catch(()=>{}),50); };
+$('btnSetD').onclick=()=>{ $('slD').value=$('numD').value; setDuty($('numD').value).then(()=>{ save(); markDone(3); }).catch(()=>{}); };
+$('cfPpr').onchange=$('cfPu').onchange=$('cfFl').onchange=()=>applyCfg();
+
+// ④ 曲線
+let swData=[];
+$('btnSw').onclick=()=>seq('PWM 曲線',async()=>{
+  const hi=+$('swHi').value, lo=+$('swLo').value, s=Math.max(1,+$('swStep').value), w=Math.max(2,+$('swWait').value);
+  swData=[]; const dir=hi>=lo?-1:1;
+  for(let d=hi; dir<0?d>=lo:d<=lo; d+=dir*s){
+    if(abort) break;
+    await setDuty(d); $('swRes').textContent=`量測中：${d} %…`;
+    await collect(w-1); if(abort) break;
+    const a=(await collect(1)).map(o=>o.rpm); const r=Math.round(avg(a));
+    swData.push([d,r]); swData.sort((a,b)=>a[0]-b[0]);
+    chart($('cvSw'),[{pts:swData,color:css('--acc'),dots:true}],{x0:0,x1:100,xl:'佔空比 %',yl:'rpm'});
+  }
+  if(!swData.length) return;
+  const mx=Math.max(...swData.map(p=>p[1])), z=swData.filter(p=>p[1]===0).map(p=>p[0]);
+  const lowest=swData[0];
+  $('swRes').textContent = swData.map(p=>`${String(p[0]).padStart(5)} %  ${String(p[1]).padStart(5)} rpm`).join('\n')
+    + `\n最高 ${mx} rpm。` + (z.length?`佔空比 ≤ ${Math.max(...z)} % 時停轉。`:`最低那格（${lowest[0]} %）仍有 ${lowest[1]} rpm → 這顆有最低轉速，不會停。`);
+  markDone(4,`最高 ${mx} rpm`);
+});
+$('btnSwCsv').onclick=()=>{ if(!swData.length){ note('還沒有曲線資料'); return; }
+  download('fan_curve.csv','duty_pct,rpm\n'+swData.map(p=>p.join(',')).join('\n')); };
+
+// ⑤ 起轉／停轉
+$('btnHy').onclick=()=>seq('起轉停轉',async()=>{
+  const w=Math.max(1,+$('hyWait').value);
+  await setDuty(0); $('hyRes').textContent='0 %，等它停下來…'; await collect(Math.max(4,w*2)); if(abort) return;
+  const r0=avg((await collect(1)).map(o=>o.rpm));
+  if(r0>100){ $('hyRes').textContent=`0 % 時仍有 ${Math.round(r0)} rpm → 這顆風扇有「最低轉速」，PWM 不會讓它停，沒有起轉點可量。\n要真的停只能切電源（例如經 MOSFET 切 +5 V）。`; markDone(5,'有最低轉速'); return; }
+  let start=null;
+  for(let d=1; d<=100 && !abort; d++){
+    await setDuty(d); $('hyRes').textContent=`往上找起轉點：${d} %`; await collect(w-0.5);
+    const r=avg((await collect(0.5)).map(o=>o.rpm)); if(r>100){ start=d; break; }
+  }
+  if(abort||start===null){ $('hyRes').textContent=start===null?'到 100 % 都沒轉 → 檢查 FG 接線（③ 有讀數嗎？）':'已中止'; return; }
+  let stop=null; const top=Math.min(100,start+15);
+  await setDuty(top); await collect(2);
+  for(let d=top; d>=0 && !abort; d--){
+    await setDuty(d); $('hyRes').textContent=`起轉 ${start} %；往下找停轉點：${d} %`; await collect(w);
+    const r=avg((await collect(1)).map(o=>o.rpm)); if(r<50){ stop=d; break; }
+  }
+  if(abort) return;
+  $('hyRes').textContent=`起轉點 ${start} %、停轉點 ${stop===null?'（到 0 % 仍在轉）':stop+' %'}`
+    +(stop!==null?`\n遲滯 ${start-stop} %：從停止啟動要先給 ≥ ${start} %，之後可以降到 ${stop+1} % 而不停。`:'');
+  markDone(5,`起 ${start}％／停 ${stop??'—'}％`);
+});
+
+// ⑥ 階躍
+$('btnStep').onclick=()=>seq('反應時間',async()=>{
+  const lo=+$('stLo').value, sec=Math.max(3,+$('stSec').value);
+  await send('st 100');
+  try{
+    await setDuty(lo); $('stepRes').textContent=`先在 ${lo} % 等穩定…`; await collect(4); if(abort) return;
+    const pts=[]; const tStart=performance.now();
+    rHook=o=>pts.push([(performance.now()-tStart)/1000,o.rpm]);
+    const wait=async s=>{ const e=Date.now()+s*1000; while(Date.now()<e&&!abort){ await sleep(50);
+      chart($('cvStep'),[{pts,color:css('--acc')}],{x0:0,x1:sec*2+1,xl:'秒',yl:'rpm',marks:[{x:1,t:'→100 %'},{x:1+sec,t:'→'+lo+' %'}]}); } };
+    await wait(1); const tUp=(performance.now()-tStart)/1000; await setDuty(100);
+    await wait(sec); const tDn=(performance.now()-tStart)/1000; await setDuty(lo);
+    await wait(sec); rHook=null; if(abort) return;
+    const at=(a,b)=>pts.filter(p=>p[0]>=a&&p[0]<b).map(p=>p[1]);
+    const rLo=avg(at(0,tUp)), rHi=avg(at(tDn-1,tDn)), rLo2=avg(at(tDn+sec-1,tDn+sec));
+    const cross=(from,goal,dir)=>{ const p=pts.find(p=>p[0]>from&&(dir>0?p[1]>=goal:p[1]<=goal)); return p?p[0]-from:null; };
+    const up=cross(tUp,rLo+0.9*(rHi-rLo),1), dn=cross(tDn,rHi-0.9*(rHi-rLo2),-1);
+    $('stepRes').textContent=`低速 ${Math.round(rLo)} rpm → 全速 ${Math.round(rHi)} rpm → 低速 ${Math.round(rLo2)} rpm\n`
+      +`加速到 90 %：${up===null?'段內沒走到（每段秒數加長）':up.toFixed(1)+' 秒'}　減速到 90 %：${dn===null?'段內沒走到（每段秒數加長）':dn.toFixed(1)+' 秒'}`
+      +`\n（取樣每 0.1 秒，所以時間誤差約 ±0.1 秒）`;
+    markDone(6,`升 ${up?.toFixed(1)??'—'} s／降 ${dn?.toFixed(1)??'—'} s`);
+  } finally { rHook=null; try{ await send('st '+STREAM_MS); }catch(e){} }
+});
+
+// ⑦ 頻率
+[[25000,'25 kHz（規範）'],[10000,'10 kHz'],[1000,'1 kHz'],[100,'100 Hz'],[31,'31 Hz']].forEach(([f,t])=>{
+  const b=document.createElement('button'); b.textContent=t; if(f===25000) b.className='pri';
+  b.onclick=async()=>{ try{ const before=live.length?live[live.length-1][1]:null; await send('f '+f); await status();
+    $('frRes').textContent=`目前 ${f} Hz（佔空比 ${(+st.duty).toFixed(1)} %，切換前 ${before??'—'} rpm）。等 3 秒看 ③ 的轉速與假邊緣。`
+      +(f<20000?'\n低於 20 kHz：應該聽得到聲音。':'');
+    if(f<25000) markDone(7); }catch(e){} };
+  $('frRow').appendChild(b); });
+
+// ⑧ 斷線保護
+$('btnFree').onclick=async()=>{ try{ const b=live.length?live[live.length-1][1]:0; await send('free'); await status();
+  $('frzRes').textContent=`已放開 D9（放開前 ${b} rpm）。看上面的轉速是否衝到全速；4 秒後自動記錄結果。`;
+  await sleep(4000); const a=live.length?live[live.length-1][1]:0;
+  $('frzRes').textContent=`放開前 ${b} rpm → 放開後 ${a} rpm。`+(a>b*1.2?'風扇自己衝到全速 ✓（PWM 線被風扇內部上拉）':'轉速沒明顯上升 → 這顆風扇內部可能沒上拉 PWM，或本來就已經全速');
+  markDone(8,`${b}→${a} rpm`); }catch(e){} };
+$('btnBack').onclick=()=>setDuty(20).catch(()=>{});
+
+// ---------- 其他 ----------
+$('btnS1').onclick=()=>markDone(1);
+$('btnConn').onclick=connect;
+$('btnAbort').onclick=()=>{ abort=true; note('中止'); };
+$('btnMin').onclick=()=>{ abort=true; setDuty(0).catch(()=>{}); };
+$('btnMax').onclick=()=>{ abort=true; setDuty(100).catch(()=>{}); };
+$('btnQuit').onclick=async()=>{
+  abort=true;
+  if(port){ try{ await send('d 0'); await send('st 0'); }catch(e){} await disconnect();
+    note('風扇已調到 0 %、COM 埠已放開。（韌體還在跑：要風扇完全停，拔 USB 線）'); }
+  else note('沒有連線');
+};
+$('btnSend').onclick=()=>{ const c=$('cmdIn').value.trim(); if(c) raw(c).catch(()=>{}); $('cmdIn').select(); };
+$('cmdIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('btnSend').click(); });
+$('btnClr').onclick=()=>$('logbox').textContent='';
+function download(name,text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'})); a.download=name; a.click(); }
+$('btnSave').onclick=()=>download('fan4_tester_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.txt',[...$('logbox').childNodes].map(d=>d.textContent).join('\n'));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ abort=true; } });
+window.addEventListener('resize',()=>{ drawLive(); });
+if(location.protocol==='file:') note('你是直接雙擊開的。建議在 repo 根目錄執行 serve.cmd，再開 http://127.0.0.1:8765/fan4/（曾遇過 file:// 開法連得上但不動）。');
+load(); drawLive();
+chart($('cvSw'),[],{x0:0,x1:100,xl:'佔空比 %',yl:'rpm'}); chart($('cvStep'),[],{x0:0,x1:13,xl:'秒',yl:'rpm'});
+</script>
+</body>
+</html>
