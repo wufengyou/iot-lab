@@ -58,7 +58,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 table.chk{border-collapse:collapse;width:100%;font-size:12.5px}
 table.chk td,table.chk th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
 table.chk th{color:var(--mut);font-weight:500}
-#log{grid-column:1/-1}
+#log,.wide{grid-column:1/-1}
+.wiring{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:14px;align-items:start}
+.wiring img{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:6px}
+.wiring td:first-child{font-family:var(--mono);white-space:nowrap}
+@media (max-width:820px){ .wiring{grid-template-columns:1fr} }
+details>summary{cursor:pointer;font-weight:600;font-size:14px}
 #logbox{height:240px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;
   padding:6px 8px;font:12px/1.45 var(--mono);white-space:pre-wrap}
 #logbox .tx{color:var(--acc)} #logbox .er{color:var(--bad)} #logbox .no{color:var(--warn)}
@@ -81,6 +86,33 @@ ol{margin:4px 0 6px 18px;padding:0;color:var(--mut);font-size:12.5px}
 </header>
 
 <main>
+<section class="wide">
+  <details open id="wireBox">
+  <summary>⓪ 腳位與接線圖（接線前先對一次；接好後可以收起來）</summary>
+  <div class="wiring" style="margin-top:8px">
+    <div>
+      <table class="chk">
+        <tr><th>Uno</th><th>A4988</th><th>說明</th></tr>
+        <tr><td>D2</td><td>STEP</td><td>每個脈衝走一步（或一個微步）</td></tr>
+        <tr><td>D5</td><td>DIR</td><td>方向</td></tr>
+        <tr><td>D8</td><td>ENABLE</td><td>低電位＝輸出開</td></tr>
+        <tr><td>D9／D10／D11</td><td>MS1／MS2／MS3</td><td>微步設定</td></tr>
+        <tr><td>5V</td><td>VDD</td><td>邏輯電</td></tr>
+        <tr><td>GND</td><td>兩個 GND</td><td>和電源－共地</td></tr>
+        <tr><td>—</td><td>RESET ↔ SLEEP</td><td><b>在模組上互相短路</b>，浮接時不輸出</td></tr>
+        <tr><td>電源＋</td><td>VMOT</td><td>12 V（8～35 V），限流 0.5 A</td></tr>
+        <tr><th>A4988</th><th>馬達</th><th></th></tr>
+        <tr><td>1A／1B</td><td>黑／綠</td><td>A 組（整組）</td></tr>
+        <tr><td>2A／2B</td><td>紅／藍</td><td>B 組（整組）</td></tr>
+        <tr><td>—</td><td>黃、白</td><td>中心抽頭，包起來不接</td></tr>
+      </table>
+      <p class="hint">腳位刻意和 CNC Shield V3 的 X 軸相同。排針順序是最常見的 Pololu 版，相容板以絲印為準。⚠ <b>VMOT 有電時絕對不要插拔馬達線。</b></p>
+    </div>
+    <img src="wiring.svg" alt="A4988 接線圖：Uno、A4988 模組、電源與六線步進馬達的連接">
+  </div>
+  </details>
+</section>
+
 <section>
   <h2>① 電流（用模組上的可調電阻設，不是韌體）</h2>
   <p class="hint">A4988 的電流上限 I = Vref ÷ (8 × Rs)。Rs 看晶片旁兩顆小黑電阻上的字。Vref 量法：電表負極接 GND、正極碰可調電阻的金屬頂（上電、可以不接馬達）。<b>先調低再慢慢加。</b></p>

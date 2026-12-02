@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="860" viewBox="0 0 1160 860" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif">
+<rect width="1160" height="860" fill="#fff"/>
+<text x="580" y="32" font-size="21" font-weight="bold" text-anchor="middle" fill="#222">A4988 接線圖（麵包板單獨接，腳位同 CNC Shield V3 的 X 軸）</text>
+<text x="580" y="56" font-size="14" text-anchor="middle" fill="#555">看法：<tspan font-weight="bold">同顏色的標籤＝接在一起</tspan>。排針順序是最常見的 Pololu 版，相容板以絲印為準。</text>
+<rect x="470" y="100" width="200" height="360" rx="8" fill="#1a5276" stroke="#222" stroke-width="2"/>
+<text x="570" y="90" font-size="16" font-weight="bold" text-anchor="middle" fill="#222">A4988 模組</text>
+<rect x="530" y="250" width="80" height="60" rx="4" fill="#111"/>
+<text x="570" y="285" font-size="13" font-weight="bold" text-anchor="middle" fill="#ddd">A4988</text>
+<circle cx="570" cy="355" r="14" fill="#bbb" stroke="#555"/>
+<text x="570" y="385" font-size="11" text-anchor="middle" fill="#d6eaf8">Vref 可調電阻</text>
+<text x="570" y="400" font-size="11" text-anchor="middle" fill="#d6eaf8">感測電阻 R100</text>
+<circle cx="470" cy="140" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="145" font-size="13" font-weight="bold" fill="#fff">ENABLE</text>
+<line x1="464" y1="140" x2="448" y2="140" stroke="#555" stroke-width="2"/>
+<rect x="352" y="128" width="96" height="24" rx="12" fill="#2e86c1" stroke="#555" stroke-width="0.8"/>
+<text x="400" y="145" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D8</text>
+<circle cx="470" cy="180" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="185" font-size="13" font-weight="bold" fill="#fff">MS1</text>
+<line x1="464" y1="180" x2="448" y2="180" stroke="#555" stroke-width="2"/>
+<rect x="352" y="168" width="96" height="24" rx="12" fill="#8e44ad" stroke="#555" stroke-width="0.8"/>
+<text x="400" y="185" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D9</text>
+<circle cx="470" cy="220" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="225" font-size="13" font-weight="bold" fill="#fff">MS2</text>
+<line x1="464" y1="220" x2="448" y2="220" stroke="#555" stroke-width="2"/>
+<rect x="339" y="208" width="109" height="24" rx="12" fill="#7d3c98" stroke="#555" stroke-width="0.8"/>
+<text x="393.5" y="225" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D10</text>
+<circle cx="470" cy="260" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="265" font-size="13" font-weight="bold" fill="#fff">MS3</text>
+<line x1="464" y1="260" x2="448" y2="260" stroke="#555" stroke-width="2"/>
+<rect x="339" y="248" width="109" height="24" rx="12" fill="#6c3483" stroke="#555" stroke-width="0.8"/>
+<text x="393.5" y="265" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D11</text>
+<circle cx="470" cy="300" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="305" font-size="13" font-weight="bold" fill="#fff">RESET</text>
+<circle cx="470" cy="340" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="345" font-size="13" font-weight="bold" fill="#fff">SLEEP</text>
+<circle cx="470" cy="380" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="385" font-size="13" font-weight="bold" fill="#fff">STEP</text>
+<line x1="464" y1="380" x2="448" y2="380" stroke="#555" stroke-width="2"/>
+<rect x="352" y="368" width="96" height="24" rx="12" fill="#e67e22" stroke="#555" stroke-width="0.8"/>
+<text x="400" y="385" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D2</text>
+<circle cx="470" cy="420" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="482" y="425" font-size="13" font-weight="bold" fill="#fff">DIR</text>
+<line x1="464" y1="420" x2="448" y2="420" stroke="#555" stroke-width="2"/>
+<rect x="352" y="408" width="96" height="24" rx="12" fill="#d35400" stroke="#555" stroke-width="0.8"/>
+<text x="400" y="425" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno D5</text>
+<path d="M 464 300 H 430 V 340 H 464" fill="none" stroke="#16a085" stroke-width="4"/>
+<text x="422" y="318" font-size="13" font-weight="bold" fill="#16a085" text-anchor="end">RESET ↔ SLEEP</text>
+<text x="422" y="336" font-size="12" fill="#16a085" text-anchor="end">一定要短路（浮接時不輸出）</text>
+<circle cx="670" cy="140" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="145" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">VMOT</text>
+<line x1="676" y1="140" x2="692" y2="140" stroke="#555" stroke-width="2"/>
+<rect x="692" y="128" width="122" height="24" rx="12" fill="#f1c40f" stroke="#555" stroke-width="0.8"/>
+<text x="753" y="145" font-size="13" font-weight="bold" text-anchor="middle" fill="#222">電源＋ 12 V</text>
+<circle cx="670" cy="180" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="185" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">GND</text>
+<line x1="676" y1="180" x2="692" y2="180" stroke="#555" stroke-width="2"/>
+<rect x="692" y="168" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="720.5" y="185" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<circle cx="670" cy="220" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="225" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">2B</text>
+<line x1="676" y1="220" x2="692" y2="220" stroke="#555" stroke-width="2"/>
+<rect x="692" y="208" width="70" height="24" rx="12" fill="#1f4e9e" stroke="#555" stroke-width="0.8"/>
+<text x="727" y="225" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 藍</text>
+<circle cx="670" cy="260" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="265" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">2A</text>
+<line x1="676" y1="260" x2="692" y2="260" stroke="#555" stroke-width="2"/>
+<rect x="692" y="248" width="70" height="24" rx="12" fill="#c0392b" stroke="#555" stroke-width="0.8"/>
+<text x="727" y="265" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 紅</text>
+<circle cx="670" cy="300" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="305" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">1A</text>
+<line x1="676" y1="300" x2="692" y2="300" stroke="#555" stroke-width="2"/>
+<rect x="692" y="288" width="70" height="24" rx="12" fill="#111" stroke="#555" stroke-width="0.8"/>
+<text x="727" y="305" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 黑</text>
+<circle cx="670" cy="340" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="345" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">1B</text>
+<line x1="676" y1="340" x2="692" y2="340" stroke="#555" stroke-width="2"/>
+<rect x="692" y="328" width="70" height="24" rx="12" fill="#1e8449" stroke="#555" stroke-width="0.8"/>
+<text x="727" y="345" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 綠</text>
+<circle cx="670" cy="380" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="385" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">VDD</text>
+<line x1="676" y1="380" x2="692" y2="380" stroke="#555" stroke-width="2"/>
+<rect x="692" y="368" width="96" height="24" rx="12" fill="#e74c3c" stroke="#555" stroke-width="0.8"/>
+<text x="740" y="385" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">Uno 5V</text>
+<circle cx="670" cy="420" r="6" fill="#f4d03f" stroke="#222"/>
+<text x="658" y="425" font-size="13" font-weight="bold" fill="#fff" text-anchor="end">GND</text>
+<line x1="676" y1="420" x2="692" y2="420" stroke="#555" stroke-width="2"/>
+<rect x="692" y="408" width="57" height="24" rx="12" fill="#222" stroke="#555" stroke-width="0.8"/>
+<text x="720.5" y="425" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">GND</text>
+<text x="830" y="164" font-size="11" fill="#7d6608">建議 VMOT–GND 並 100 µF 電解電容（型錄）</text>
+<rect x="20" y="100" width="150" height="290" rx="8" fill="#1f618d" stroke="#222" stroke-width="2"/>
+<text x="95" y="128" font-size="16" font-weight="bold" fill="#fff" text-anchor="middle">Arduino Uno</text>
+<text x="95" y="146" font-size="11" fill="#d6eaf8" text-anchor="middle">USB 接電腦</text>
+<text x="40" y="168" font-size="13" font-weight="bold" fill="#fff">5V</text>
+<rect x="110" y="154" width="22" height="18" rx="9" fill="#e74c3c" stroke="#fff"/>
+<text x="40" y="196" font-size="13" font-weight="bold" fill="#fff">GND</text>
+<rect x="110" y="182" width="22" height="18" rx="9" fill="#222" stroke="#fff"/>
+<text x="40" y="224" font-size="13" font-weight="bold" fill="#fff">D2</text>
+<rect x="110" y="210" width="22" height="18" rx="9" fill="#e67e22" stroke="#fff"/>
+<text x="40" y="252" font-size="13" font-weight="bold" fill="#fff">D5</text>
+<rect x="110" y="238" width="22" height="18" rx="9" fill="#d35400" stroke="#fff"/>
+<text x="40" y="280" font-size="13" font-weight="bold" fill="#fff">D8</text>
+<rect x="110" y="266" width="22" height="18" rx="9" fill="#2e86c1" stroke="#fff"/>
+<text x="40" y="308" font-size="13" font-weight="bold" fill="#fff">D9</text>
+<rect x="110" y="294" width="22" height="18" rx="9" fill="#8e44ad" stroke="#fff"/>
+<text x="40" y="336" font-size="13" font-weight="bold" fill="#fff">D10</text>
+<rect x="110" y="322" width="22" height="18" rx="9" fill="#7d3c98" stroke="#fff"/>
+<text x="40" y="364" font-size="13" font-weight="bold" fill="#fff">D11</text>
+<rect x="110" y="350" width="22" height="18" rx="9" fill="#6c3483" stroke="#fff"/>
+<rect x="20" y="420" width="150" height="124" rx="8" fill="#f4f6f7" stroke="#222" stroke-width="2"/>
+<text x="95" y="445" font-size="15" font-weight="bold" text-anchor="middle">可調電源</text>
+<rect x="35" y="455" width="120" height="30" fill="#111"/>
+<text x="95" y="476" font-size="15" fill="#2ecc71" text-anchor="middle" font-family="Consolas, monospace">12.0V 0.50A</text>
+<text x="55" y="515" font-size="13" font-weight="bold">＋</text>
+<rect x="75" y="501" width="22" height="18" rx="9" fill="#f1c40f" stroke="#555"/>
+<text x="105" y="515" font-size="13" font-weight="bold">－</text>
+<rect x="125" y="501" width="22" height="18" rx="9" fill="#222"/>
+<text x="95" y="535" font-size="11" text-anchor="middle" fill="#922">VMOT 8～35 V</text>
+<rect x="910" y="560" width="160" height="160" rx="12" fill="#ddd" stroke="#222" stroke-width="2"/>
+<circle cx="990" cy="640" r="18" fill="#888"/>
+<text x="990" y="746" font-size="14" font-weight="bold" text-anchor="middle">Vexta PH265M-31（六線）</text>
+<text x="990" y="766" font-size="12" text-anchor="middle" fill="#555">0.9°／400 步一圈；整組 18／16 Ω</text>
+<line x1="910" y1="580" x2="870" y2="580" stroke="#111" stroke-width="4"/>
+<rect x="796" y="568" width="70" height="24" rx="12" fill="#111" stroke="#555" stroke-width="0.8"/>
+<text x="831" y="585" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 黑</text>
+<text x="920" y="585" font-size="12" fill="#333">A 組一端</text>
+<line x1="910" y1="610" x2="870" y2="610" stroke="#1e8449" stroke-width="4"/>
+<rect x="796" y="598" width="70" height="24" rx="12" fill="#1e8449" stroke="#555" stroke-width="0.8"/>
+<text x="831" y="615" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 綠</text>
+<text x="920" y="615" font-size="12" fill="#333">A 組另一端</text>
+<line x1="910" y1="650" x2="870" y2="650" stroke="#c0392b" stroke-width="4"/>
+<rect x="796" y="638" width="70" height="24" rx="12" fill="#c0392b" stroke="#555" stroke-width="0.8"/>
+<text x="831" y="655" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 紅</text>
+<text x="920" y="655" font-size="12" fill="#333">B 組一端</text>
+<line x1="910" y1="680" x2="870" y2="680" stroke="#1f4e9e" stroke-width="4"/>
+<rect x="796" y="668" width="70" height="24" rx="12" fill="#1f4e9e" stroke="#555" stroke-width="0.8"/>
+<text x="831" y="685" font-size="13" font-weight="bold" text-anchor="middle" fill="#fff">馬達 藍</text>
+<text x="920" y="685" font-size="12" fill="#333">B 組另一端</text>
+<text x="990" y="546" font-size="12" text-anchor="middle" fill="#555">黃、白（中心抽頭）包起來不接</text>
+<rect x="20" y="580" width="640" height="258" rx="8" fill="#fef9e7" stroke="#d4ac0d"/>
+<text x="34" y="608" font-size="13" font-weight="bold" fill="#222">⚠ VMOT 有電時絕對不要插拔馬達線</text>
+<text x="34" y="626" font-size="12" fill="#444">A4988 最常這樣燒掉，而且沒有任何徵兆</text>
+<text x="34" y="648" font-size="13" font-weight="bold" fill="#222">RESET 和 SLEEP 在模組上互相短路</text>
+<text x="34" y="666" font-size="12" fill="#444">RESET 浮接時晶片一直被重置、不輸出 —— 很容易以為模組壞了</text>
+<text x="34" y="688" font-size="13" font-weight="bold" fill="#222">電流用 Vref 設：I上限 = Vref ÷ (8 × Rs)</text>
+<text x="34" y="706" font-size="12" fill="#444">R100：Vref 320 mV → 0.40 A，全步每相 0.28 A（已實測會轉）。先調低再加</text>
+<text x="34" y="728" font-size="13" font-weight="bold" fill="#222">GND 全部共地</text>
+<text x="34" y="746" font-size="12" fill="#444">Uno GND、電源－、模組兩個 GND 接在一起</text>
+<text x="34" y="768" font-size="13" font-weight="bold" fill="#222">VDD 接 Uno 5V，VMOT 接 12 V</text>
+<text x="34" y="786" font-size="12" fill="#444">VDD 是邏輯電，VMOT 是馬達電，不要接反</text>
+<text x="34" y="808" font-size="13" font-weight="bold" fill="#222">雙極整組接法</text>
+<text x="34" y="826" font-size="12" fill="#444">黑–綠 → 1A／1B、紅–藍 → 2A／2B；兩組顛倒只會反轉</text>
+</svg>
