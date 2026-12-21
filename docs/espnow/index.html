@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<script src="../theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP-NOW 連線測試台</title>
+<!--
+  ESP32-S3（或任何 ESP32）的 ESP-NOW「無線這一段」測試台。單元說明：units/ESP32S3-ESPNOW-LINK.md
+  板子燒 firmware/esp32_nowtest；網頁用 Chrome/Edge 的 Web Serial 直接開 USB 序列埠，不需要後端。
+  沒有板子：按「回放範例資料」，讀 sample.jsonl（實機錄的）照原本的時間重播。
+  注意：一個 COM 埠同時只能給一個程式用 —— 開這頁時不要同時開 Arduino 序列監控或燒錄。
+-->
+<style>
+  /* 預設暗色（theme.js 設 data-theme）；亮色只覆寫變數 */
+  :root { --bg:#12151b; --card:#1b1f27; --ink:#e6e9ef; --mute:#959db0; --line:#2c3240; --chip:#252b36;
+          --ok:#34d399; --warn:#f5b041; --bad:#f87171; --acc:#4f8cff; --hdr:#0d1016;
+          --cell-g:#123524; --cell-y:#3a2c10; --cell-r:#3d1a1a; --tx-bg:#1e3a8a; --tx-fg:#bfdbfe; --rx-bg:#14532d; --rx-fg:#bbf7d0;
+          --grid:#2a303c; --axis:#8a93a6; --log-bg:#0b0e13; }
+  :root[data-theme="light"] { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#6b7280; --line:#e3e6eb; --chip:#eef1f5;
+          --ok:#15803d; --warn:#b45309; --bad:#b91c1c; --acc:#2563eb; --hdr:#1d2330;
+          --cell-g:#e7f6ec; --cell-y:#fdf3e1; --cell-r:#fde8e8; --tx-bg:#dbeafe; --tx-fg:#1e40af; --rx-bg:#dcfce7; --rx-fg:#166534;
+          --grid:#e3e6eb; --axis:#6b7280; --log-bg:#0f1420; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif; background:var(--bg); color:var(--ink); }
+  a { color:var(--acc); }
+  header { padding:14px 22px; background:var(--hdr); color:#fff; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; font-weight:600; }
+  header .sub { color:#aeb6c4; font-size:13px; }
+  main { max-width:1280px; margin:0 auto; padding:16px 22px 70px; display:grid; gap:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  h2 small { color:var(--mute); font-weight:normal; font-size:13px; margin-left:8px; }
+  button, select, input { font:inherit; font-size:14px; color:var(--ink); }
+  button { padding:6px 12px; border-radius:7px; border:1px solid var(--line); background:var(--chip); cursor:pointer; }
+  button:hover { filter:brightness(1.15); }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.stop { background:#dc2626; color:#fff; border-color:#dc2626; }
+  button:disabled { opacity:.45; cursor:default; filter:none; }
+  select, input { background:var(--chip); border:1px solid var(--line); border-radius:6px; padding:3px 6px; }
+  code { font:12px Consolas,monospace; background:var(--chip); padding:1px 5px; border-radius:4px; }
+  .muted { color:var(--mute); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px){ .grid2 { grid-template-columns:1fr; } }
+
+  #boards { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+  .board { border:1px solid var(--line); border-radius:9px; padding:10px 12px; }
+  .board.off { opacity:.5; }
+  .board .name { font-weight:600; font-size:16px; border:none; width:9em; padding:0; background:transparent; font-family:inherit; }
+  .board .mac { font:12px Consolas,monospace; color:var(--mute); }
+  .badge { display:inline-block; font-size:12px; padding:1px 8px; border-radius:20px; background:var(--chip); color:var(--mute); }
+  .badge.tx { background:var(--tx-bg); color:var(--tx-fg); }
+  .badge.rx { background:var(--rx-bg); color:var(--rx-fg); }
+  .badge.lost { background:var(--cell-r); color:var(--bad); }
+  .board .stat { font-size:13px; margin-top:6px; min-height:2.6em; }
+  .board .btns { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+  .board .btns button { font-size:12px; padding:3px 8px; }
+
+  #tests { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  .test { border:2px solid var(--line); border-radius:9px; padding:10px 12px; cursor:pointer; }
+  .test:hover { border-color:var(--acc); }
+  .test.sel { border-color:var(--acc); background:color-mix(in srgb, var(--acc) 10%, var(--card)); }
+  .test h3 { margin:0 0 4px; font-size:15px; }
+  .test p { margin:2px 0; font-size:13px; }
+  .test .prev { color:var(--ok); }
+
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  @media (max-width:700px){ .kpis { grid-template-columns:1fr 1fr; } }
+  .kpi { border:1px solid var(--line); border-radius:9px; padding:8px 12px; }
+  .kpi .v { font-size:26px; font-weight:600; }
+  .kpi .l { font-size:12px; color:var(--mute); }
+
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; white-space:nowrap; }
+  th { color:var(--mute); font-weight:normal; }
+  td.cell { text-align:center; font-weight:600; }
+  .g { color:var(--ok); } .y { color:var(--warn); } .r { color:var(--bad); }
+  .bg-g { background:var(--cell-g); } .bg-y { background:var(--cell-y); } .bg-r { background:var(--cell-r); }
+
+  canvas { width:100%; height:170px; display:block; }
+  .legend { font-size:12px; display:flex; gap:12px; flex-wrap:wrap; margin-top:4px; }
+  .legend i { display:inline-block; width:12px; height:3px; vertical-align:middle; margin-right:4px; }
+
+  #explain { font-size:14px; margin:0; padding-left:20px; }
+  #explain li { margin:2px 0; }
+  #log { height:220px; overflow:auto; font:12px/1.45 Consolas,monospace; background:var(--log-bg); color:#c9d1e0; padding:8px 10px; border-radius:8px; white-space:pre-wrap; }
+  #log .cmd { color:#7dd3fc; } #log .sys { color:#fbbf24; } #log .who { color:#94a3b8; }
+  details summary { cursor:pointer; color:var(--acc); }
+  .gloss dt { font-weight:600; margin-top:6px; } .gloss dd { margin:0 0 0 1em; color:var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ESP-NOW 連線測試台</h1>
+  <span class="sub">麥克風和喇叭還沒接，先用正弦波假裝語音，量「無線這一段」</span>
+  <span style="flex:1"></span>
+  <button id="demo">▶ 回放範例資料</button>
+  <label style="font-size:13px;color:#aeb6c4">速度 <select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select></label>
+  <button id="loadFile" title="載入之前用「下載紀錄」存的 .jsonl">載入 .jsonl</button><input type="file" id="file" accept=".jsonl,.txt" style="display:none">
+  <button class="primary" id="add">＋ 加入板子（選 COM 埠）</button>
+</header>
+<main>
+
+<section>
+  <h2>這頁在做什麼 <small>每塊板子都燒同一支 nowtest，可以當發送端，也可以當接收端</small></h2>
+  <div class="grid2">
+    <ol id="explain" style="margin:0">
+      <li><b>發送端</b>每秒送固定數量的封包，內容是 1 kHz 正弦波，大小和真正的語音一樣。每包有<b>序號</b>和檢查碼。</li>
+      <li><b>接收端</b>每秒回報：收到幾包、<b>序號跳號</b>算掉包、檢查碼不對算壞包、訊號強度、兩包之間最久等了多久。</li>
+      <li>這頁把回報畫成圖、算總結、翻成白話。最下面「原始訊息」是板子真正印出來的字，藍色 → 是網頁送出的指令。</li>
+      <li><b>沒接電腦的板子</b>（行動電源）會把自己的回報經 ESP-NOW 傳給接在電腦上的那片，卡片是虛線、標 📡。</li>
+    </ol>
+    <dl class="gloss" style="margin:0">
+      <dt>掉包率</dt><dd>該收到卻沒收到的比例。對講機要 &lt; 1% 才聽不出來，5% 以上會斷斷續續。</dd>
+      <dt>RSSI（訊號強度，dBm）</dt><dd>越接近 0 越強。−50 以上很強，−70 好，−80 開始不穩，−90 幾乎收不到。</dd>
+      <dt>最大間隔</dt><dd>兩包之間最久等了多久。播放端要先存多少聲音才不會斷（抖動緩衝）看這個。</dd>
+      <dt>來回延遲</dt><dd>A 送出、B 回覆、A 收到的總時間。</dd>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <h2>板子 <small id="support">按右上角加入，每片選一次 COM 埠；之後重新整理頁面會自動接回。名字可以直接點來改。</small></h2>
+  <div id="boards"><p class="muted" id="noboard">還沒有板子。按「＋ 加入板子」選一個 COM 埠；沒有板子就按「▶ 回放範例資料」。</p></div>
+</section>
+
+<section>
+  <h2>選一項測試 <small>點卡片選擇，再按「開始」</small></h2>
+  <div id="tests"></div>
+  <div class="row" style="margin-top:12px">
+    <label>發送端：<select id="sender"></select></label>
+    <span class="muted" id="custombox" style="display:none">每秒 <input id="cRate" type="number" value="64" style="width:5em"> 包，每包 <input id="cLen" type="number" value="250" style="width:5em"> 位元組</span>
+    <span style="flex:1"></span>
+    <span id="runinfo" class="muted"></span>
+    <button class="primary" id="start">▶ 開始</button>
+    <button class="stop" id="stop" disabled>■ 停止並記錄結果</button>
+  </div>
+</section>
+
+<section>
+  <h2>即時 <small id="livehint">還沒開始</small></h2>
+  <div class="kpis">
+    <div class="kpi"><div class="v" id="kLoss">–</div><div class="l">這一秒最差的掉包率</div></div>
+    <div class="kpi"><div class="v" id="kRssi">–</div><div class="l">最弱的訊號（dBm）</div></div>
+    <div class="kpi"><div class="v" id="kGap">–</div><div class="l">最大間隔（ms）</div></div>
+    <div class="kpi"><div class="v" id="kRtt">–</div><div class="l">來回延遲（ms）</div></div>
+  </div>
+  <div style="margin-top:12px; overflow-x:auto"><table id="matrix"></table></div>
+  <ul id="words" style="margin:10px 0 0; padding-left:20px; font-size:14px"></ul>
+  <div class="grid2" style="margin-top:12px">
+    <div><b style="font-size:13px">掉包率 %（最近 60 秒）</b><canvas id="cLoss"></canvas><div class="legend" id="lg1"></div></div>
+    <div><b style="font-size:13px">訊號強度 dBm（最近 60 秒）</b><canvas id="cRssi"></canvas><div class="legend" id="lg2"></div></div>
+  </div>
+  <div class="grid2" style="margin-top:8px">
+    <div><b style="font-size:13px">最大間隔 ms（最近 60 秒）</b><canvas id="cGap"></canvas></div>
+    <div><b style="font-size:13px">發送端：每秒送出 vs 被拒（佇列滿）</b><canvas id="cTx"></canvas>
+      <div class="legend"><span><i style="background:#4f8cff"></i>送出</span><span><i style="background:#ef4444"></i>被拒</span></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>測試紀錄 <small>按「停止」（或回放每段結束）時把總結存起來，存在這台電腦的瀏覽器裡</small></h2>
+  <div id="history" class="muted">還沒有紀錄。</div>
+  <div class="row" style="margin-top:8px"><button id="clearHist">清除紀錄</button><button id="copyHist">複製成文字</button>
+    <button id="dlRec" title="把這次打開頁面後板子印出的每一行、送出的每個指令存成 .jsonl，之後可以用「載入 .jsonl」重播">下載原始紀錄 .jsonl</button>
+    <span class="muted" style="font-size:12px">原始紀錄含板子的 MAC，公開分享前請改掉</span></div>
+</section>
+
+<section>
+  <h2>原始訊息 <small>板子印出來的每一行；藍色 → 是網頁送出的指令</small></h2>
+  <div class="row" style="margin-bottom:6px"><label><input type="checkbox" id="pause"> 暫停捲動</label><label><input type="checkbox" id="hideIdle" checked> 隱藏 idle</label><button id="clearLog">清空</button></div>
+  <div id="log"></div>
+</section>
+
+</main>
+<script>
+"use strict";
+/* 已知板子：MAC → 名字（公開版留空；自己用時可以填，或直接在卡片上改名，名字存在 localStorage） */
+const KNOWN = {};
+const names = JSON.parse(localStorage.getItem("nowtest_names") || "{}");
+const nameOf = mac => names[mac] || KNOWN[mac] || mac.slice(-5);
+const PALETTE = ["#4f8cff","#f87171","#34d399","#c084fc","#fb923c","#22d3ee","#facc15","#f472b6","#a3a3a3","#a3e635","#818cf8","#2dd4bf"];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+const TESTS = [
+  { id:"v8",   title:"① 一般語音（8 kHz）", cmd:"tx 64 250", what:"每秒 64 包 × 250 位元組＝16 kB/s，和 8 kHz 16-bit 的語音一樣多。",
+    watch:"掉包率應該是 0，最大間隔約 20 ms。", prev:"實測（桌上 1 m 內）：三片都 0 掉包" },
+  { id:"v16",  title:"② 高音質語音（16 kHz）", cmd:"tx 128 250", what:"資料量加倍（32 kB/s）。",
+    watch:"還是 0 掉包就代表頻寬很夠。", prev:"實測：0 掉包" },
+  { id:"big",  title:"③ 大封包（1470 B）", cmd:"tx 64 1470", what:"新版 ESP-NOW（v2）一包最多 1470 位元組。包大可以少送幾次，但一包掉了損失也大。",
+    watch:"確認長封包收得到、檢查碼都對。", prev:"實測：0 掉包，94 kB/s" },
+  { id:"max",  title:"④ 灌爆，找上限", cmd:"tx 500 1470", what:"故意要求每秒 500 個大包，遠超過能送的量。",
+    watch:"看右下圖：只送得出一部分，其餘「被拒」。被拒是發送端自己送不出去，不是空中掉包。", prev:"實測：每秒約 77 包 ≈ 113 kB/s" },
+  { id:"ping", title:"⑤ 來回延遲", cmd:"ping 1", what:"發送端每 0.2 秒喊一次，其他每片都回覆，量從喊出到收到回覆要多久。",
+    watch:"看「來回延遲」大數字。單程約為它的一半。", prev:"實測：平均 3.4 ms" },
+  { id:"all",  title:"⑥ 全部一起講", cmd:"tx 64 250", all:true, what:"每一片同時用語音速率廣播，是最壞的情況。對講機一次只有一人講，平常不會發生。",
+    watch:"看表格：互撞之後誰掉最多？訊號弱的那片最吃虧。", prev:"實測：多數 1–5%，訊號最弱那片約 19%" },
+  { id:"dist", title:"⑦ 距離測試", cmd:"tx 64 250", what:"發送端留在電腦上，另一片拔掉 USB、接行動電源帶著走。它的報告會經無線傳回來，卡片變虛線、標 📡。",
+    watch:"拿著的人看板子 RGB 燈：綠 < 1%、黃 < 10%、紅 ≥ 10%、熄＝收不到。回報斷掉時卡片顯示「失聯」，那也是結果。", prev:"" },
+  { id:"cus",  title:"⑧ 自訂", cmd:null, what:"自己設定每秒幾包、每包多大。",
+    watch:"包小、次數多，還是包大、次數少，哪個比較穩？", prev:"" },
+];
+let selTest = "v8";
+
+const boards = [];   // {port, writer, reader, mac, ch, el, buf, alive, last:{}, virtual?, replay?}
+const series = {}, txSeries = {}, live = {};
+let run = null, lastRtt = null, replay = null;
+const rec = [];      // 原始紀錄（給「下載原始紀錄」）
+let shift = 0;                                   // 回放時讓整頁的時鐘跟著回放速度走（圖表、新鮮度、總結秒數）
+const clock = () => Date.now() + shift;
+const T0 = Date.now();
+const FRESH = 3500;
+
+const $ = id => document.getElementById(id);
+const logEl = $("log");
+function log(html, cls) {
+  if ($("hideIdle").checked && /\bidle\b/.test(html)) return;
+  const d = document.createElement("div"); if (cls) d.className = cls; d.innerHTML = html;
+  logEl.appendChild(d);
+  while (logEl.childNodes.length > 800) logEl.removeChild(logEl.firstChild);
+  if (!$("pause").checked) logEl.scrollTop = logEl.scrollHeight;
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[c]));
+const bname = b => b.mac ? nameOf(b.mac) : (b.dev || "（辨識中）");
+const shortToName = s => { const b = boards.find(b => b.mac && b.mac.endsWith(s)); return b ? nameOf(b.mac) : s; };
+
+/* ───────── 序列埠 ───────── */
+if (!("serial" in navigator)) {
+  $("support").innerHTML = "⚠ 這個瀏覽器沒有 Web Serial（要接板子請用電腦版 Chrome 或 Edge）。<b>回放範例資料</b>在任何瀏覽器都能用。";
+  $("add").disabled = true;
+} else {
+  $("add").onclick = async () => {
+    let port; try { port = await navigator.serial.requestPort(); } catch { return; }
+    if (boards.some(b => b.port === port)) return alert("這個埠已經接上了");
+    stopReplay(); openBoard(port);
+  };
+  navigator.serial.getPorts().then(ps => ps.forEach(openBoard));
+  navigator.serial.addEventListener("disconnect", e => {
+    const b = boards.find(b => b.port === e.target); if (b) { b.alive = false; b.el.classList.add("off"); log(`<span class="sys">${esc(bname(b))} 的 USB 拔掉了（接上行動電源後，它的回報會改經無線傳回）</span>`); }
+  });
+  navigator.serial.addEventListener("connect", e => {
+    const old = boards.find(b => b.port === e.target);
+    if (old) { boards.splice(boards.indexOf(old), 1); old.el.remove(); }
+    openBoard(e.target);
+  });
+}
+
+async function openBoard(port) {
+  const b = { port, buf:"", alive:true, last:{} };
+  boards.push(b); renderBoardCard(b);
+  try { await port.open({ baudRate: 115200 }); }
+  catch (e) {
+    log(`<span class="sys">開不了這個埠：${esc(e.message)} —— 多半是被別的程式佔用（Arduino 序列監控、燒錄程式）</span>`);
+    b.alive = false; b.el.classList.add("off"); b.el.querySelector(".stat").textContent = "開不了：埠被別的程式佔用？關掉後按「重新連線」";
+    return;
+  }
+  b.writer = port.writable.getWriter();
+  readLoop(b);
+  setTimeout(() => send(b, "id", true), 400);
+}
+async function readLoop(b) {
+  b.reader = b.port.readable.pipeThrough(new TextDecoderStream()).getReader();
+  try {
+    while (b.alive) {
+      const { value, done } = await b.reader.read(); if (done) break;
+      b.buf += value;
+      let i; while ((i = b.buf.indexOf("\n")) >= 0) { const line = b.buf.slice(0, i).replace(/\r$/, ""); b.buf = b.buf.slice(i + 1);
+        if (line) { rec.push({ t: Date.now() / 1000, dev: bname(b), line }); onLine(b, line); } }
+    }
+  } catch (e) { log(`<span class="sys">${esc(bname(b))} 讀取中斷：${esc(e.message)}</span>`); }
+}
+
+/* 沒接電腦的板子：回報經 ESP-NOW 傳到 USB 板子，印成 `via <MAC> #序號 rssi=.. | 原文` */
+const VIA_RE = /^via (\S+) #(\d+) rssi=(-?\d+) \| (.*)$/;
+const seenRpt = new Set();
+function virtualBoard(mac) {
+  let vb = boards.find(b => b.virtual && b.mac === mac);
+  if (vb) return vb;
+  const dead = boards.find(b => !b.virtual && b.mac === mac && !b.alive);
+  if (dead) { boards.splice(boards.indexOf(dead), 1); dead.el.remove(); }
+  vb = { virtual:true, mac, ch:"?", alive:true, last:{}, buf:"" };
+  boards.push(vb); renderBoardCard(vb); fillSender();
+  log(`<span class="sys">📡 收到 ${esc(nameOf(mac))} 的無線回報（它沒有接電腦）</span>`);
+  return vb;
+}
+const relayFor = vb => (vb.via && vb.via.alive && vb.via.writer) ? vb.via : boards.find(b => !b.virtual && b.alive && b.writer);
+
+function send(b, cmd, quiet) {
+  if (b.virtual) {
+    const r = relayFor(b);
+    if (!r) return log(`<span class="sys">沒有接在電腦上的板子可以幫忙轉指令給 ${esc(bname(b))}</span>`);
+    r.writer.write(new TextEncoder().encode(`fwd ${b.mac} ${cmd}\n`));
+    rec.push({ t: Date.now() / 1000, dev: bname(r), cmd: `fwd ${b.mac} ${cmd}` });
+    if (!quiet) log(`<span class="cmd">→ ${esc(bname(b))}（經 ${esc(bname(r))} 無線轉送）：${esc(cmd)}</span>`);
+    return;
+  }
+  if (!b.writer || !b.alive) return;
+  b.writer.write(new TextEncoder().encode(cmd + "\n"));
+  rec.push({ t: Date.now() / 1000, dev: bname(b), cmd });
+  if (!quiet) log(`<span class="cmd">→ ${esc(bname(b))}：${esc(cmd)}</span>`);
+}
+
+async function resetBoard(b) {   // 和 esptool 一樣：RTS 拉 EN 低 0.1 秒（DTR 不動 → 不會進燒錄模式）
+  if (!b.alive || !b.port) return;
+  log(`<span class="sys">重開 ${esc(bname(b))}</span>`);
+  await b.port.setSignals({ dataTerminalReady:false, requestToSend:true });
+  await new Promise(r => setTimeout(r, 120));
+  await b.port.setSignals({ requestToSend:false });
+  setTimeout(() => send(b, "id", true), 800);
+}
+
+/* ───────── 解析 ───────── */
+const RX_RE = /^rx (\S+) n=(\d+) lost=(\d+) \(([\d.]+)%.*?dup=(\d+) bad=(\d+) rssi=(-?\d+)\[(-?\d+)\.\.(-?\d+)\] gapmax=([\d.]+)ms ([\d.]+)kB\/s/;
+const TX_RE = /^tx calls=(\d+) err=(\d+) cb_ok=(\d+) cb_fail=(\d+)/;
+const PING_RE = /^ping sent=(\d+) pong=(\d+) rtt_avg=([\d.]+)ms rtt_max=([\d.]+)ms/;
+const ID_RE = /^id mac=(\S+) ch=(\d+)/;
+
+function onLine(b, line) {
+  let m;
+  if ((m = VIA_RE.exec(line))) {
+    const mac = m[1], key = mac + "#" + m[2] + "#" + m[4];
+    if (boards.some(x => !x.virtual && x.alive && x.mac === mac)) return;   // 它本身就接在電腦上
+    if (seenRpt.has(key)) return;                                          // 另一片已經轉過
+    seenRpt.add(key); if (seenRpt.size > 5000) seenRpt.clear();
+    const vb = virtualBoard(mac);
+    vb.via = b; vb.viaRssi = +m[3]; vb.lastRpt = clock();
+    return onLine(vb, m[4]);
+  }
+  log(`<span class="who">${esc(bname(b).padEnd(6))}${b.virtual ? " 📡" : ""}</span> ${esc(line)}`);
+  const t = (clock() - T0) / 1000;
+  if ((m = ID_RE.exec(line))) {
+    b.mac = m[1]; b.ch = +m[2];
+    if (!b.virtual) { const vb = boards.find(x => x.virtual && x.mac === b.mac); if (vb) { boards.splice(boards.indexOf(vb), 1); vb.el.remove(); } }
+    renderBoardCard(b); fillSender();
+  } else if ((m = RX_RE.exec(line))) {
+    if (!b.mac) return;
+    const src = m[1], n = +m[2], lost = +m[3], rssi = +m[7], gap = +m[10], bad = +m[6];
+    const loss = n + lost ? 100 * lost / (n + lost) : 0;
+    const key = b.mac + "|" + src;
+    (series[key] ||= []).push({ t, loss, rssi, gap });
+    live[key] = { rx:b.mac, src, n, lost, loss, rssi, rmin:+m[8], gap, bad, at:clock() };
+    if (run) {
+      const a = (run.links[key] ||= { rx:b.mac, src, n:0, lost:0, bad:0, rssiSum:0, rssiN:0, rmin:0, gapmax:0 });
+      a.n += n; a.lost += lost; a.bad += bad; a.rssiSum += rssi * n; a.rssiN += n; a.gapmax = Math.max(a.gapmax, gap); a.rmin = Math.min(a.rmin, +m[8]);
+    }
+  } else if ((m = TX_RE.exec(line))) {
+    const calls = +m[1], err = +m[2];
+    (txSeries[b.mac] ||= []).push({ t, ok: calls - err, err });
+    b.last.tx = { calls, err, at: clock() };
+    if (run) { run.txCalls += calls; run.txErr += err; }
+  } else if ((m = PING_RE.exec(line))) {
+    b.last.ping = { sent:+m[1], pong:+m[2], avg:+m[3], max:+m[4], at:clock() };
+    lastRtt = b.last.ping;
+    if (run && +m[2]) { run.rtt.push(+m[3]); run.rttMax = Math.max(run.rttMax, +m[4]); }
+  } else if (/waiting for download/i.test(line)) {
+    log(`<span class="sys">⚠ ${esc(bname(b))} 進了燒錄模式（不是在跑程式）。按卡片上的「重開」。</span>`);
+  } else if (/^=== nowtest/.test(line)) {
+    log(`<span class="sys">${esc(bname(b))} 開機完成</span>`);
+  }
+}
+
+/* ───────── 板子卡片 ───────── */
+function renderBoardCard(b) {
+  $("noboard")?.remove();
+  if (!b.el) {
+    b.el = document.createElement("div"); b.el.className = "board";
+    b.el.innerHTML = `<div class="row" style="justify-content:space-between"><input class="name" title="點一下改名字"><span class="badge">閒置</span></div>
+      <div class="mac"></div><div class="stat muted">連線中…</div>
+      <div class="btns"><button data-a="blink" title="板上 RGB 燈閃 3 下，找出是桌上哪一片">閃燈</button><button data-a="reset">重開</button><button data-a="reconnect">重新連線</button><button data-a="remove">移除</button></div>`;
+    b.el.querySelector(".name").onchange = e => { if (b.mac) { names[b.mac] = e.target.value.trim() || KNOWN[b.mac] || ""; localStorage.setItem("nowtest_names", JSON.stringify(names)); fillSender(); } };
+    b.el.querySelector(".btns").onclick = async e => {
+      const a = e.target.dataset.a; if (!a) return;
+      if (a === "blink") send(b, "b");
+      if (b.virtual || b.replay) { if (a === "remove") { boards.splice(boards.indexOf(b), 1); b.el.remove(); fillSender(); } return; }
+      if (a === "reset") resetBoard(b);
+      if (a === "reconnect" || a === "remove") {
+        b.alive = false; try { await b.reader?.cancel(); } catch {} try { b.writer?.releaseLock(); } catch {} try { await b.port.close(); } catch {}
+        boards.splice(boards.indexOf(b), 1); b.el.remove();
+        if (a === "reconnect") openBoard(b.port); else { try { await b.port.forget?.(); } catch {} }
+        fillSender();
+      }
+    };
+    if (b.virtual || b.replay) { b.el.querySelectorAll('[data-a="reset"],[data-a="reconnect"]' + (b.replay ? ',[data-a="blink"]' : "")).forEach(x => x.remove()); }
+    if (b.virtual) b.el.style.borderStyle = "dashed";
+    $("boards").appendChild(b.el);
+  }
+  b.el.querySelector(".name").value = bname(b);
+  b.el.querySelector(".mac").textContent = !b.mac ? "" : b.virtual ? `📡 沒接電腦 · ${b.mac}` : b.replay ? `回放 · ${b.mac}` : `MAC ${b.mac} · 頻道 ${b.ch}`;
+}
+
+function refreshCards() {
+  const now = clock();
+  for (const b of boards) {
+    if (!b.el || !b.mac) continue;
+    const st = b.el.querySelector(".stat"), bd = b.el.querySelector(".badge");
+    const parts = [];
+    const tx = b.last.tx && now - b.last.tx.at < FRESH ? b.last.tx : null;
+    const pg = b.last.ping && now - b.last.ping.at < FRESH ? b.last.ping : null;
+    if (tx) parts.push(`送出 <b>${tx.calls - tx.err}</b> 包/秒` + (tx.err ? `，<span class="r">被拒 ${tx.err}</span>` : ""));
+    if (pg) parts.push(`來回延遲 <b>${pg.avg.toFixed(1)}</b> ms（收到 ${pg.pong} 個回覆）`);
+    const rxs = Object.values(live).filter(l => l.rx === b.mac && now - l.at < FRESH);
+    for (const l of rxs) parts.push(`收 ${esc(shortToName(l.src))}：${l.n} 包，掉 <span class="${cls(l.loss)}">${l.loss.toFixed(1)}%</span>，${l.rssi} dBm`);
+    st.innerHTML = parts.length ? parts.join("<br>") : `<span class="muted">閒置（沒收到也沒在送）</span>`;
+    bd.textContent = tx || pg ? "發送中" : rxs.length ? "接收中" : "閒置";
+    bd.className = "badge " + (tx || pg ? "tx" : rxs.length ? "rx" : "");
+    if (b.virtual) {
+      const age = (now - (b.lastRpt || 0)) / 1000;
+      if (age > 3.5) {
+        st.innerHTML = `<span class="r">⚠ 已 ${age.toFixed(0)} 秒沒有回報</span><br><span class="muted">走出範圍、行動電源沒電，或回報被擋住。它的燈還是照樣顯示收訊狀況。</span>`;
+        bd.textContent = "失聯"; bd.className = "badge lost";
+      } else st.innerHTML += `<br><span class="muted">回報經 ${esc(bname(b.via))} 轉回，訊號 ${b.viaRssi} dBm（它 → ${esc(bname(b.via))}）</span>`;
+    }
+  }
+}
+
+/* ───────── 測試 ───────── */
+function renderTests() {
+  $("tests").innerHTML = TESTS.map(t => `<div class="test ${t.id === selTest ? "sel" : ""}" data-id="${t.id}">
+    <h3>${t.title}</h3><p>${t.what}</p><p><b>看什麼：</b>${t.watch}</p>
+    ${t.cmd ? `<p class="muted">指令 <code>${t.cmd}</code>${t.all ? "（每片都送）" : ""}</p>` : ""}
+    ${t.prev ? `<p class="prev">${t.prev}</p>` : ""}</div>`).join("");
+  $("custombox").style.display = selTest === "cus" ? "" : "none";
+}
+$("tests").onclick = e => { const c = e.target.closest(".test"); if (c && !run) { selTest = c.dataset.id; renderTests(); } };
+
+function fillSender() {
+  const s = $("sender"), keep = s.value;
+  s.innerHTML = boards.filter(b => b.mac && !b.replay).map(b => `<option value="${b.mac}">${esc(nameOf(b.mac))}</option>`).join("");
+  if ([...s.options].some(o => o.value === keep)) s.value = keep;
+}
+function stopAll(quiet) { for (const b of boards) { send(b, "tx 0", quiet); send(b, "ping 0", quiet); } }
+const newRun = (test, cmd, sender) => ({ test, cmd, sender, start: clock(), links:{}, txCalls:0, txErr:0, rtt:[], rttMax:0 });
+
+$("start").onclick = () => {
+  const usable = boards.filter(b => b.alive && b.mac && !b.replay);
+  if (usable.length < 2) return alert("至少要接兩片板子：一片送、一片收。（沒有板子可以按「回放範例資料」）");
+  const t = TESTS.find(x => x.id === selTest);
+  const sender = boards.find(b => b.mac === $("sender").value);
+  let cmd = t.cmd;
+  if (t.id === "cus") cmd = `tx ${Math.max(1, +$("cRate").value)} ${Math.min(1470, Math.max(24, +$("cLen").value))}`;
+  stopAll(true);
+  for (const k in live) delete live[k];
+  setTimeout(() => {
+    run = newRun(t.title, cmd, t.all ? "全部" : nameOf(sender.mac));
+    rec.push({ mark: t.title });
+    log(`<span class="sys">── 開始：${esc(t.title)} ──</span>`);
+    if (t.all) usable.forEach(b => send(b, cmd)); else send(sender, cmd);
+    $("start").disabled = true; $("stop").disabled = false;
+    $("livehint").textContent = `${t.title} · 發送端 ${run.sender} · 指令 ${cmd}`;
+  }, 300);
+};
+$("stop").onclick = () => {
+  stopAll(false);
+  if (run) saveRun(run);
+  run = null; $("start").disabled = false; $("stop").disabled = true; $("runinfo").textContent = "";
+  $("livehint").textContent = "已停止";
+};
+
+/* ───────── 回放（沒有板子也能看） ───────── */
+function stopReplay() {
+  if (!replay) return;
+  clearTimeout(replay.timer); replay = null;
+  for (const b of boards.filter(b => b.replay)) { boards.splice(boards.indexOf(b), 1); b.el.remove(); }
+  $("demo").textContent = "▶ 回放範例資料";
+}
+function startReplay(rows, label) {
+  stopReplay();
+  if (run) $("stop").onclick();
+  for (const k in live) delete live[k];
+  const rb = {};
+  for (const r of rows) if (r.dev && !rb[r.dev]) { const b = { replay:true, dev:r.dev, buf:"", alive:true, last:{} }; boards.push(b); renderBoardCard(b); rb[r.dev] = b; }
+  const t0 = (rows.find(r => r.t) || { t:0 }).t, speed = +$("speed").value, start = performance.now(), base = clock();
+  let i = 0;
+  replay = { timer:null };
+  $("demo").textContent = "■ 停止回放";
+  log(`<span class="sys">── 回放 ${esc(label)}（${speed}×，共 ${rows.length} 行）──</span>`);
+  const step = () => {
+    if (!replay) return;
+    const el = (performance.now() - start) / 1000 * speed;
+    shift = base + el * 1000 - Date.now();   // 回放中：頁面時鐘＝回放時間；結束後保持這個偏移繼續走
+    while (i < rows.length && (rows[i].t === undefined || rows[i].t - t0 <= el)) {
+      const r = rows[i++];
+      if (r.t !== undefined) shift = base + (r.t - t0) * 1000 - Date.now();   // 每一行用它錄下時的時間，計時器慢一拍也不會擠成一團
+      if (r.mark) {
+        if (run) saveRun(run);
+        run = newRun(r.mark + "（回放）", "", "");
+        $("livehint").textContent = `回放：${r.mark}`;
+        log(`<span class="sys">── ${esc(r.mark)} ──</span>`);
+      } else if (r.cmd) {
+        const b = rb[r.dev];
+        if (run && !run.cmd) { run.cmd = r.cmd; run.sender = bname(b); } else if (run && run.sender && run.sender !== bname(b) && /^tx [1-9]/.test(r.cmd)) run.sender = "全部";
+        log(`<span class="cmd">→ ${esc(bname(b))}：${esc(r.cmd)}</span>`);
+      } else if (r.line) onLine(rb[r.dev], r.line);
+    }
+    if (run) $("runinfo").textContent = `回放中 ${Math.round(el)} 秒`;
+    if (i < rows.length) replay.timer = setTimeout(step, 50);
+    else { if (run) saveRun(run); run = null; $("runinfo").textContent = ""; $("livehint").textContent = "回放結束 —— 往下看「測試紀錄」"; log(`<span class="sys">── 回放結束 ──</span>`); replay = null; $("demo").textContent = "▶ 回放範例資料"; }
+  };
+  step();
+}
+const parseJsonl = txt => txt.split(/\r?\n/).filter(s => s.trim()).map(s => { try { return JSON.parse(s); } catch { return null; } }).filter(Boolean);
+$("demo").onclick = async () => {
+  if (replay) return stopReplay();
+  try {
+    const r = await fetch("sample.jsonl"); if (!r.ok) throw new Error(r.status);
+    startReplay(parseJsonl(await r.text()), "範例資料（實機錄的）");
+  } catch (e) { alert("讀不到 sample.jsonl（" + e.message + "）。如果是直接開檔案（file://），請改用本機伺服器開，或用「載入 .jsonl」選檔。"); }
+};
+$("loadFile").onclick = () => $("file").click();
+$("file").onchange = async e => { const f = e.target.files[0]; if (f) startReplay(parseJsonl(await f.text()), f.name); e.target.value = ""; };
+$("dlRec").onclick = () => {
+  if (!rec.length) return alert("這次還沒有任何紀錄（要先接板子）。");
+  const blob = new Blob([rec.map(r => JSON.stringify(r)).join("\n") + "\n"], { type:"application/x-ndjson" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `espnow_${new Date().toISOString().slice(0,19).replace(/[:T]/g, "")}.jsonl`; a.click();
+};
+
+/* ───────── 即時畫面 ───────── */
+const cls = loss => loss < 1 ? "g" : loss < 10 ? "y" : "r";
+const rssiWord = r => r > -50 ? "很強" : r > -67 ? "好" : r > -80 ? "普通，開始不穩" : "很弱";
+const lossWord = l => l === 0 ? "一包都沒掉" : l < 1 ? "幾乎沒掉，聽不出來" : l < 5 ? "偶爾掉，語音會有小雜音" : l < 15 ? "掉不少，語音會斷斷續續" : "掉很多，講話會聽不懂";
+
+function refreshLive() {
+  const now = clock();
+  const cur = Object.values(live).filter(l => now - l.at < FRESH);
+  if (run && !replay) $("runinfo").textContent = `已跑 ${Math.round((now - run.start) / 1000)} 秒`;
+  const worst = cur.length ? Math.max(...cur.map(l => l.loss)) : null;
+  $("kLoss").innerHTML = worst === null ? "–" : `<span class="${cls(worst)}">${worst.toFixed(1)}%</span>`;
+  $("kRssi").textContent = cur.length ? Math.min(...cur.map(l => l.rssi)) : "–";
+  $("kGap").textContent = cur.length ? Math.max(...cur.map(l => l.gap)).toFixed(1) : "–";
+  $("kRtt").textContent = lastRtt && now - lastRtt.at < FRESH && lastRtt.pong ? lastRtt.avg.toFixed(1) : "–";
+
+  const rxs = [...new Set(cur.map(l => l.rx))], srcs = [...new Set(cur.map(l => l.src))];
+  $("matrix").innerHTML = !cur.length ? `<tr><td class="muted">這一秒沒有任何接收資料。按「開始」後約 1 秒會出現。</td></tr>` :
+    `<tr><th>接收端 ＼ 發送端</th>${srcs.map(s => `<th>${esc(shortToName(s))}</th>`).join("")}</tr>` +
+    rxs.map(r => `<tr><th>${esc(nameOf(r))}</th>${srcs.map(s => {
+      const l = cur.find(x => x.rx === r && x.src === s);
+      return l ? `<td class="cell bg-${cls(l.loss)}">${l.loss.toFixed(1)}%<br><span class="muted" style="font-weight:normal">${l.rssi} dBm · ${l.n} 包</span></td>` : `<td class="cell muted">—</td>`;
+    }).join("")}</tr>`).join("");
+
+  const w = cur.map(l => {
+    let s = `<b>${esc(nameOf(l.rx))}</b> 收 <b>${esc(shortToName(l.src))}</b>：這一秒收到 ${l.n} 包，${lossWord(l.loss)}（${l.loss.toFixed(1)}%）；訊號 ${l.rssi} dBm，${rssiWord(l.rssi)}。`;
+    if (l.bad) s += ` <span class="r">有 ${l.bad} 包內容壞了！</span>`;
+    if (l.gap > 80) s += ` 有一次等了 ${l.gap.toFixed(0)} ms 才來下一包，播放端的緩衝要夠深。`;
+    return `<li>${s}</li>`;
+  });
+  for (const b of boards) { const tx = b.last.tx;
+    if (tx && now - tx.at < FRESH && tx.err) w.push(`<li><b>${esc(bname(b))}</b> 這一秒想送 ${tx.calls} 包，<span class="r">${tx.err} 包被拒</span>：發送端送不出那麼多，不是空中掉包。</li>`); }
+  if (lastRtt && now - lastRtt.at < FRESH && lastRtt.pong) w.push(`<li>來回延遲平均 ${lastRtt.avg.toFixed(1)} ms，單程約 ${(lastRtt.avg / 2).toFixed(1)} ms。講話的延遲主要會來自錄音和播放的緩衝，不是無線。</li>`);
+  $("words").innerHTML = w.join("");
+
+  drawSeries($("cLoss"), "loss", 0, null, "lg1");
+  drawSeries($("cRssi"), "rssi", -100, -10, "lg2");
+  drawSeries($("cGap"), "gap", 0, null);
+  drawTx($("cTx"));
+  refreshCards();
+}
+
+function prepCanvas(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function axes(g, w, h, lo, hi, tnow) {
+  const L = 38, B = 18;
+  g.strokeStyle = css("--grid"); g.fillStyle = css("--axis"); g.font = "11px sans-serif"; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = h - B - (h - B - 6) * i / 4;
+    g.beginPath(); g.moveTo(L, y); g.lineTo(w, y); g.stroke(); g.fillText(Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(1), 2, y + 4); }
+  for (let s = 0; s <= 60; s += 10) { const x = L + (w - L) * (60 - s) / 60; g.fillText(s ? `-${s}s` : "現在", x - 12, h - 4); }
+  return { x: t => L + (w - L) * (60 - (tnow - t)) / 60, y: v => h - B - (h - B - 6) * (v - lo) / (hi - lo || 1) };
+}
+function drawSeries(c, field, lo, hi, legendId) {
+  const { g, w, h } = prepCanvas(c), tnow = (clock() - T0) / 1000;
+  const all = Object.keys(series), keys = all.filter(k => series[k].some(p => tnow - p.t < 60));
+  const vals = keys.flatMap(k => series[k].filter(p => tnow - p.t < 60).map(p => p[field]));
+  if (hi === null) hi = Math.max(field === "loss" ? 5 : 40, ...vals) * 1.1;
+  const ax = axes(g, w, h, lo, hi, tnow);
+  for (const k of keys) {
+    g.strokeStyle = g.fillStyle = PALETTE[all.indexOf(k) % PALETTE.length]; g.lineWidth = 2; g.beginPath();
+    let prevT = -1e9;   // 中斷超過 2.5 秒就斷線，不把空白連起來
+    for (const p of series[k]) { if (tnow - p.t >= 60) continue; const X = ax.x(p.t), Y = ax.y(Math.max(lo, Math.min(hi, p[field])));
+      if (p.t - prevT > 2.5) { g.moveTo(X, Y); g.fillRect(X - 1.5, Y - 1.5, 3, 3); } else g.lineTo(X, Y); prevT = p.t; }
+    g.stroke();
+  }
+  if (legendId) $(legendId).innerHTML = keys.map(k => { const [r, s] = k.split("|");
+    return `<span><i style="background:${PALETTE[all.indexOf(k) % PALETTE.length]}"></i>${esc(shortToName(s))} → ${esc(nameOf(r))}</span>`; }).join("");
+}
+function drawTx(c) {
+  const { g, w, h } = prepCanvas(c), tnow = (clock() - T0) / 1000;
+  const pts = Object.values(txSeries).flat().filter(p => tnow - p.t < 60);
+  const hi = Math.max(80, ...pts.map(p => p.ok + p.err)) * 1.1;
+  const ax = axes(g, w, h, 0, hi, tnow);
+  for (const p of pts) { const X = ax.x(p.t);
+    g.fillStyle = "#4f8cff"; g.fillRect(X - 2, ax.y(p.ok), 4, ax.y(0) - ax.y(p.ok));
+    g.fillStyle = "#ef4444"; g.fillRect(X - 2, ax.y(p.ok + p.err), 4, ax.y(p.ok) - ax.y(p.ok + p.err)); }
+}
+
+/* ───────── 紀錄 ───────── */
+const hist = JSON.parse(localStorage.getItem("nowtest_runs") || "[]");
+function saveRun(r) {
+  const secs = Math.round((clock() - r.start) / 1000);
+  const links = Object.values(r.links).map(a => ({ rx: nameOf(a.rx), src: shortToName(a.src), n: a.n, lost: a.lost, bad: a.bad,
+    loss: a.n + a.lost ? +(100 * a.lost / (a.n + a.lost)).toFixed(2) : 0, rssi: a.rssiN ? Math.round(a.rssiSum / a.rssiN) : null, rmin: a.rmin, gapmax: a.gapmax }));
+  hist.unshift({ when: new Date().toLocaleString("zh-TW"), test: r.test, cmd: r.cmd, sender: r.sender, secs, links,
+    txCalls: r.txCalls, txErr: r.txErr, rtt: r.rtt.length ? +(r.rtt.reduce((a, b) => a + b, 0) / r.rtt.length).toFixed(2) : null, rttMax: r.rttMax || null });
+  hist.length = Math.min(hist.length, 40);
+  localStorage.setItem("nowtest_runs", JSON.stringify(hist)); renderHist();
+}
+function renderHist() {
+  if (!hist.length) { $("history").innerHTML = "還沒有紀錄。"; $("history").className = "muted"; return; }
+  $("history").className = "";
+  $("history").innerHTML = hist.map((r, i) => `<details ${i === 0 ? "open" : ""} style="margin-bottom:6px"><summary>${esc(r.when)} · ${esc(r.test)} · 發送端 ${esc(r.sender)} · ${r.secs} 秒 · <code>${esc(r.cmd)}</code>
+      ${r.rtt !== null ? ` · 來回 ${r.rtt} ms（最大 ${r.rttMax}）` : ""}${r.txErr ? ` · <span class="r">被拒 ${r.txErr}/${r.txCalls}</span>` : ""}</summary>
+      ${r.links.length ? `<table style="margin-top:6px"><tr><th>發送 → 接收</th><th>收到</th><th>掉包</th><th>掉包率</th><th>壞包</th><th>平均 RSSI</th><th>最弱</th><th>最大間隔</th></tr>
+      ${r.links.map(l => `<tr><td>${esc(l.src)} → ${esc(l.rx)}</td><td>${l.n}</td><td>${l.lost}</td><td class="${cls(l.loss)}"><b>${l.loss}%</b></td><td>${l.bad}</td><td>${l.rssi ?? "–"} dBm</td><td>${l.rmin} dBm</td><td>${l.gapmax} ms</td></tr>`).join("")}</table>` : `<p class="muted">這一輪沒有接收資料。</p>`}</details>`).join("");
+}
+$("clearHist").onclick = () => { if (confirm("清除所有紀錄？")) { hist.length = 0; localStorage.removeItem("nowtest_runs"); renderHist(); } };
+$("copyHist").onclick = () => {
+  const txt = hist.map(r => `${r.when} ${r.test} 發送端=${r.sender} ${r.secs}s cmd="${r.cmd}"` + (r.rtt !== null ? ` rtt=${r.rtt}ms max=${r.rttMax}` : "") + (r.txErr ? ` 被拒=${r.txErr}/${r.txCalls}` : "") + "\n" +
+    r.links.map(l => `  ${l.src}->${l.rx} n=${l.n} lost=${l.lost} (${l.loss}%) bad=${l.bad} rssi=${l.rssi} min=${l.rmin} gapmax=${l.gapmax}ms`).join("\n")).join("\n");
+  navigator.clipboard.writeText(txt).then(() => alert("已複製。"));
+};
+$("clearLog").onclick = () => { logEl.innerHTML = ""; };
+
+renderTests(); renderHist();
+setInterval(refreshLive, 500);
+window.addEventListener("beforeunload", () => { if (run && !replay) stopAll(true); });
+</script>
+</body>
+</html>
