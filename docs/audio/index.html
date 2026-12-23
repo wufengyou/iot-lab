@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<script src="../theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>對講機的聲音：四種板子怎麼接麥克風和喇叭</title>
+<!-- 配 units/WALKIE-AUDIO.md。純靜態、零安裝；接線資料都在下面的 B 物件，改一處圖和表一起變。 -->
+<style>
+:root{--bg:#fbfaf8;--card:#fff;--fg:#1f242b;--mut:#5d6570;--line:#dcdad5;--acc:#1f6fc4;--v5:#d3202a;--v3:#b85600;--in:#1467c8;--out:#0b7f4f;--gnd:#1f242b;--warn:#fdf0d8;--warnfg:#6b4a08}
+:root[data-theme="dark"]{--bg:#16181c;--card:#1e2126;--fg:#e8e8e5;--mut:#a3a9b2;--line:#363b43;--acc:#6aa9e9;--v5:#ff6167;--v3:#ffa040;--in:#62adff;--out:#43cf90;--gnd:#d5d8dc;--warn:#33291a;--warnfg:#ecd09a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:1080px;margin:auto;padding:26px 16px 70px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.2;margin:0 0 8px}h2{font-size:22px;margin:40px 0 8px}h3{font-size:17px;margin:20px 0 6px}
+p,li{max-width:68ch}a{color:var(--acc)}.mut{color:var(--mut);font-size:14.5px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+button{font:inherit;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[aria-selected=true],button.pri{background:var(--acc);border-color:var(--acc);color:#fff}:root[data-theme="dark"] button[aria-selected=true],:root[data-theme="dark"] button.pri{color:#10151b}
+button:disabled{opacity:.45;cursor:default}.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.warn{background:var(--warn);color:var(--warnfg);padding:12px 16px;border-radius:8px;max-width:none}
+svg{display:block;width:100%;min-width:720px;height:auto}
+i{display:inline-block;width:22px;height:6px;border-radius:3px;margin-right:8px;vertical-align:middle}
+label{display:inline-flex;gap:8px;align-items:center;margin-right:18px}select{font:inherit;min-height:44px;padding:6px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px}
+canvas{width:100%;height:110px;display:block;margin-top:10px;background:var(--bg);border-radius:6px}
+</style>
+</head>
+<body><main>
+<h1>對講機的聲音：四種板子怎麼接麥克風和喇叭</h1>
+<p>同樣是「收音、放音」，每種板子的接法不同，因為晶片裡內建的東西不同。選一塊板子，看接線圖和理由。</p>
+<p class="warn"><strong>狀態：撰寫中。</strong>這頁的接法還沒有在實體板子上發出聲音。標「待查」的腳位，接線前請先對照官方文件。</p>
+
+<h2>先回答兩個問題</h2>
+<ol>
+<li><strong>麥克風要數位還是類比？</strong>板子有空的 I²S 腳，就用數位的 INMP441；沒有，就用類比的 MAX9814，接 ADC。</li>
+<li><strong>板子有沒有 DAC？</strong>有，就直接接功放；沒有，就用 PDM 輸出再加濾波，或改用吃 I²S 的功放。</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>板子</th><th>麥克風</th><th>聲音怎麼變回類比</th><th>功放</th></tr></thead><tbody id="sum"></tbody></table></div>
+
+<h2>接線圖</h2>
+<div class="row" role="tablist" id="tabs"></div>
+<div class="box"><div class="scroll" id="fig"></div></div>
+<h3>為什麼這樣選</h3><ul id="why"></ul>
+<h3>一條一條對</h3><div class="scroll"><table><thead><tr><th>線</th><th>從</th><th>到</th><th>依據</th></tr></thead><tbody id="wires"></tbody></table></div>
+<p class="mut">【測】在實體板子上量過　【文件】官方或廠商文件寫明　【待查】依規格推斷，還沒查到直接證據</p>
+
+<h2>三個最容易接錯的地方</h2>
+<ul>
+<li><strong>喇叭的兩條線都不能接 GND。</strong>這類 D 類功放是橋式輸出，兩端都在推；接地等於把其中一端短路。</li>
+<li><strong>MAX9814 不是功放。</strong>名字裡有「放大器」，放大的是麥克風的微弱訊號，推不動喇叭。</li>
+<li><strong>麥克風一律接 3.3 V。</strong>MAX9814 雖然能吃 5 V，但那樣輸出可能超過晶片能承受的電壓。</li>
+</ul>
+
+<h2>試聽：壓縮和掉包聽起來怎樣</h2>
+<p>對講機把聲音壓成四分之一（IMA ADPCM，每個取樣 4 bit），切成小包送出去。先錄 3 秒自己的聲音，或用內建的測試音，再比較各種情況。聲音只留在這個瀏覽器裡，不會上傳。</p>
+<div class="box">
+<div class="row"><button id="rec">錄 3 秒</button><button id="syn">用測試音</button></div>
+<div class="row"><label for="loss">掉包</label><select id="loss"><option value="0">0%</option><option value="1">1%</option><option value="5" selected>5%</option><option value="10">10%</option><option value="30">30%</option></select>
+<label for="fix">掉了怎麼補</label><select id="fix"><option value="mute">補靜音</option><option value="rep">重播上一包，漸小聲</option></select></div>
+<div class="row"><button class="play" data-m="raw">播放原音</button><button class="play" data-m="adp">播放壓縮後</button><button class="play pri" data-m="loss">播放壓縮＋掉包</button></div>
+<canvas id="cv"></canvas><p class="mut" id="msg" role="status">還沒有聲音，先按上面其中一個。</p></div>
+<p><strong>聽完想一想：</strong>「補靜音」和「重播上一包」哪個比較不刺耳？掉多少開始聽不懂？那個數字就是無線這一段要達到的標準。</p>
+
+<h2>上機順序：一次只驗一段</h2>
+<ol>
+<li><strong>只放音。</strong>放 440 Hz 測試音。有聲音，代表輸出、功放、喇叭都好。</li>
+<li><strong>只收音。</strong>看數值在安靜和說話時差多少，不接喇叭。</li>
+<li><strong>先錄再放。</strong>錄 3 秒再播。不要邊收邊放，麥克風收到喇叭的聲音會嘯叫，分不出是哪一段有問題。</li>
+<li><strong>最後才接無線。</strong>前三步都過了，之後出問題就是無線那一段。</li>
+</ol>
+<p class="mut">完整步驟和過關證據：<a href="https://github.com/wufengyou/iot-lab/blob/main/units/WALKIE-AUDIO.md">單元說明</a>　·　<a href="../index.html">回首頁</a></p>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s), D="文件", Q="待查", T="測";
+// 每條線：[顏色, 模組腳, 板子腳, 依據]。colour: v3=3.3 V、v5=5 V、in=聲音進、out=聲音出、gnd
+const PAM=(o,t)=>[["out","A+",o,t],["gnd","A− 和 GND","GND",D],["v5","VIN","5 V",D]];
+const INM=(ck,ws,sd,t)=>[["v3","VDD","3V3",D],["in","SCK",ck,t],["in","WS",ws,t],["in","SD",sd,t],["gnd","GND 和 L/R","GND",D]];
+const B={
+ nano:{n:"NANO130",mic:"MAX9814",amp:"PAM8302",conv:"內建 DAC",L:[["v3","VDD","3V3",D],["in","OUT","AD2（PA.2）",T],["gnd","GND","GND",D]],R:PAM("DA0（PC.6）",T),
+  why:["它有 I²S，但我們這塊實習板的 I²S 腳已經給了鍵盤和 LCD，所以改用類比麥克風。","內建 ADC 和 DAC 都量過：DAC 直接接回 ADC，誤差很小。","取樣的時鐘要用石英晶振。內部振盪器每塊板差太多，兩台對講時聲音會慢慢錯開。"]},
+ s3:{n:"ESP32-S3",mic:"INMP441",amp:"PAM8302",conv:"PDM＋RC 濾波",rc:1,L:INM("GPIO5","GPIO6","GPIO7",Q),R:PAM("GPIO15",Q),
+  why:["S3 沒有 DAC，腳位只能輸出 0 和 1。PDM 用很快的 0/1 疏密表示聲音，再用電阻電容磨平。","1 kΩ 加 33 nF 會濾掉約 4.8 kHz 以上，剛好留下語音。","能把資料轉成 PDM 的只有 I2S0，所以麥克風放在 I2S1。","最省事的是 MAX98357A：直接吃 I²S，不用濾波。手上有就優先用它。","GPIO19、20 是 USB，有八線 PSRAM 的型號 GPIO35～37 也被佔用，都不要接。"]},
+ f4:{n:"NUCLEO-F446RE",mic:"INMP441",amp:"PAM8302",conv:"內建 DAC",L:INM("PB13","PB12","PB15",Q),R:PAM("A2（PA4）",D),
+  why:["有空的 I²S，也有 DAC，數位收音、類比放音都不用額外零件。","DAC 有兩路：A2（PA4）和 D13（PA5）。D13 同時接板上的 LED，所以選 A2。","PA4 也可以當 I²S 的 WS。網路上有些範例這樣接，就不能同時用來放音。"]},
+ l4:{n:"STM32L476G-DISCO",mic:"板上內建",amp:"先用耳機",conv:"板上音訊晶片",own:1,L:[["in","MP34DT01 時脈","PE9",D],["in","MP34DT01 資料","PE7",D]],R:[["out","CS43L22 音訊晶片","3.5 mm 耳機孔",Q]],
+  why:["麥克風和音訊晶片都焊在板上，不用接線，最適合拿來先寫程式。","麥克風輸出的是 PDM，晶片裡的 DFSDM 會用硬體把它轉成一般的取樣值。","想用喇叭，再把耳機輸出接到 PAM8302 的 A+。"]}
+};
+const NAME={v3:"3.3 V",v5:"5 V",in:"聲音進",out:"聲音出",gnd:"GND"}, FT='font-family="Noto Sans TC,Microsoft JhengHei,sans-serif"';
+function fig(b){
+ const n=Math.max(b.L.length,b.R.length), H=130+n*52, y=i=>116+i*52, t=(x,Y,s,a="start",e="")=>`<text x="${x}" y="${Y}" text-anchor="${a}" ${e}>${s}</text>`;
+ const mod=(x,w,c,name,sub)=>`<rect x="${x}" y="30" width="${w}" height="${H-60}" rx="10" fill="${c}"/>`+t(x+w/2,60,name,"middle",'font-weight="700" font-size="19"')+t(x+w/2,80,sub,"middle",'font-size="13"');
+ let w="",s="";
+ if(b.own){
+  s=`<rect x="60" y="20" width="800" height="${H-20}" rx="12" fill="#1d3a5f"/>`+t(460,54,b.n,"middle",'font-weight="700" font-size="21"')
+   +`<rect x="100" y="80" width="250" height="130" rx="8" fill="#5b2a86"/><rect x="420" y="80" width="170" height="130" rx="8" fill="#0f2238"/><rect x="660" y="80" width="170" height="130" rx="8" fill="#7a1f3d"/>`
+   +t(225,122,"內建麥克風","middle",'font-weight="700"')+t(225,148,"MP34DT01","middle")+t(505,122,"STM32L476","middle",'font-weight="700"')+t(505,148,"PE9、PE7","middle")+t(745,122,"音訊晶片","middle",'font-weight="700"')+t(745,148,"CS43L22","middle");
+  w=`<path d="M350 145H420M590 145H660" stroke="#fff"/><path d="M830 145H930" stroke="var(--out)"/>`;
+  return `<svg viewBox="0 0 1080 ${H+10}" role="img" aria-label="${b.n}：麥克風和音訊晶片都在板上，只要插耳機" ${FT} font-size="16" fill="#fff"><g>${s}</g><g fill="none" stroke-width="5">${w}</g><circle cx="960" cy="145" r="30" fill="none" stroke="var(--fg)" stroke-width="5"/><g fill="var(--fg)">${t(960,205,"耳機","middle",'font-weight="700"')}</g></svg>`;}
+ s=mod(40,190,"#5b2a86",b.mic,"麥克風")+mod(390,230,"#1d3a5f",b.n,"")+mod(780,150,"#7a1f3d",b.amp,"功放");
+ b.L.forEach((r,i)=>{w+=`<path d="M230 ${y(i)}H390" stroke="var(--${r[0]})"/>`;s+=t(218,y(i)+6,r[1],"end")+t(402,y(i)+6,r[2])});
+ b.R.forEach((r,i)=>{w+=`<path d="M620 ${y(i)}H780" stroke="var(--${r[0]})"/>`;s+=t(608,y(i)+6,r[2],"end")+t(792,y(i)+6,r[1],"start",'font-size="15"')});
+ let x="";if(b.rc)x=`<rect x="640" y="${y(0)-11}" width="54" height="22" fill="var(--card)" stroke="var(--fg)" stroke-width="2.5"/><path d="M730 ${y(0)}v16M716 ${y(0)+16}h28M716 ${y(0)+24}h28M730 ${y(0)+24}V${y(1)}" stroke="var(--fg)" stroke-width="2.5" fill="none"/><g fill="var(--fg)" font-size="13">${t(667,y(0)-18,"1 kΩ","middle")}${t(712,y(0)+25,"33 nF","end")}</g>`;
+ w+=`<path d="M930 ${y(0)}H980M930 ${y(0)+40}H980" stroke="var(--out)"/>`;
+ const c=y(0)+20;
+ return `<svg viewBox="0 0 1080 ${H}" role="img" aria-label="${b.mic} 接 ${b.n}，再接 ${b.amp} 和喇叭；每條線見下表" ${FT} font-size="16" fill="#fff"><g fill="none" stroke-width="5">${w}</g>${s}${x}<path d="M980 ${c-32}h20l36-34v132l-36-34h-20z" fill="var(--card)" stroke="var(--fg)" stroke-width="3"/><g fill="var(--fg)">${t(1006,c+90,"喇叭 8 Ω","middle",'font-weight="700"')}</g></svg>`;
+}
+$("#sum").innerHTML=Object.values(B).map(b=>`<tr><td><strong>${b.n}</strong></td><td>${b.mic}</td><td>${b.conv}</td><td>${b.amp}</td></tr>`).join("");
+$("#tabs").innerHTML=Object.entries(B).map(([k,b])=>`<button role="tab" data-k="${k}">${b.n}</button>`).join("");
+function show(k){const b=B[k];document.querySelectorAll("#tabs button").forEach(e=>e.setAttribute("aria-selected",e.dataset.k===k));
+ $("#fig").innerHTML=fig(b);$("#why").innerHTML=b.why.map(x=>`<li>${x}</li>`).join("");
+ const row=(m,r)=>`<tr><td><i style="background:var(--${r[0]})"></i>${NAME[r[0]]}</td><td>${m} ${r[1]}</td><td>${r[2]}</td><td>【${r[3]}】</td></tr>`;
+ $("#wires").innerHTML=b.L.map(r=>row(b.own?"":b.mic,r)).join("")+b.R.map(r=>row(b.own?"":b.amp,r)).join("")+(b.own?"":`<tr><td><i style="background:var(--out)"></i>喇叭</td><td>${b.amp} 輸出 ＋、−</td><td>喇叭兩條線，不接 GND</td><td>【${D}】</td></tr>`)
+  +(b.rc?`<tr><td>濾波</td><td>GPIO15 → 1 kΩ → A+</td><td>A+ 和 GND 之間並 33 nF</td><td>【${Q}】</td></tr>`:"");}
+$("#tabs").onclick=e=>{const k=e.target.dataset.k;if(k){show(k);history.replaceState(null,"","#"+k)}};
+show(B[location.hash.slice(1)]?location.hash.slice(1):"nano");
+
+// ── 試聽：IMA ADPCM，跟韌體同一套演算法 ──
+const IX=[-1,-1,-1,-1,2,4,6,8],ST=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+const FS=8000,PK=52,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)); // 一包 52 個取樣＝26 byte，加檔頭放得進 32 byte
+function dec(a,n){const s=ST[a.i];let d=s>>3;if(n&4)d+=s;if(n&2)d+=s>>1;if(n&1)d+=s>>2;a.p=clamp(a.p+(n&8?-d:d),-32768,32767);a.i=clamp(a.i+IX[n&7],0,88);return a.p}
+function enc(a,x){let d=x-a.p,s=ST[a.i],n=0;if(d<0){n=8;d=-d}if(d>=s){n|=4;d-=s}s>>=1;if(d>=s){n|=2;d-=s}s>>=1;if(d>=s)n|=1;dec(a,n);return n}
+let src=null,ctx=null,node=null;const msg=s=>$("#msg").textContent=s,ac=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+function make(m){if(m==="raw")return {y:src,l:0,n:0};const y=new Float32Array(src.length),e={p:0,i:0},loss=m==="loss"?+$("#loss").value/100:0,rep=$("#fix").value==="rep";let g=1,l=0,n=0;
+ for(let k=0;k<src.length;k+=PK){const st={p:e.p,i:e.i},end=Math.min(k+PK,src.length),bad=k>0&&Math.random()<loss;n++;if(bad){l++;g*=.6}else g=1; // 每包帶起始狀態：掉一包不會一路錯下去
+  for(let j=k;j<end;j++){const v=dec(st,enc(e,Math.round(src[j]*32767)))/32768;y[j]=bad?(rep?y[j-PK]*.6:0):v}}
+ return {y,l,n}}
+function draw(y){const c=$("#cv"),w=c.width=c.clientWidth*devicePixelRatio,h=c.height=c.clientHeight*devicePixelRatio,g=c.getContext("2d");g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--acc");for(let x=0;x<w;x++){let a=0,b=0;for(let i=Math.floor(x*y.length/w);i<(x+1)*y.length/w;i++){a=Math.min(a,y[i]);b=Math.max(b,y[i])}g.fillRect(x,h/2-b*h/2,1,Math.max(1,(b-a)*h/2))}}
+function play(m){if(!src)return;const r=make(m),c=ac(),b=c.createBuffer(1,r.y.length,FS);b.copyToChannel(r.y,0);if(node)node.stop();c.resume();node=c.createBufferSource();node.buffer=b;node.connect(c.destination);node.start();draw(r.y);
+ msg(m==="raw"?"原音：每秒 128 kbps（16 bit）":m==="adp"?"壓縮後：每秒 32 kbps，是原來的四分之一":`壓縮＋掉包：${r.n} 包掉了 ${r.l} 包（${(100*r.l/r.n).toFixed(1)}%）`)}
+const on=v=>document.querySelectorAll(".play").forEach(b=>b.disabled=!v);on(false);
+document.querySelectorAll(".play").forEach(b=>b.onclick=()=>play(b.dataset.m));
+function ready(y,s){let p=0;for(const v of y)p=Math.max(p,Math.abs(v));if(p>.001)for(let i=0;i<y.length;i++)y[i]*=.8/p;src=y;on(true);draw(y);msg(s)}
+$("#syn").onclick=()=>{const y=new Float32Array(3*FS);let ph=0; // 像母音的測試音：基頻滑動＋三個共振峰，一個字一個字斷開
+ for(let i=0;i<y.length;i++){const t=i/FS,f=130+40*Math.sin(t*3);ph+=f/FS;let v=0;for(let h=1;h*f<3400;h++){const q=h*f;v+=Math.sin(6.28318*h*ph)*(Math.exp(-(((q-700)/200)**2))+.6*Math.exp(-(((q-1200)/250)**2))+.3*Math.exp(-(((q-2600)/350)**2))+.05)}y[i]=v*Math.max(0,Math.sin(t*3.14159*2.5))**.5}
+ ready(y,"測試音準備好了，按下面的按鈕比較。")};
+$("#rec").onclick=async()=>{const b=$("#rec");let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch{msg("沒有麥克風權限。可以改用測試音。");return}
+ try{b.disabled=true;const c=ac();await c.resume();const R=new MediaRecorder(s),ch=[];R.ondataavailable=e=>ch.push(e.data);const done=new Promise(r=>R.onstop=r);R.start();msg("錄音中，請說話…");await new Promise(r=>setTimeout(r,3000));R.stop();await done;
+  const a=await c.decodeAudioData(await new Blob(ch).arrayBuffer()),o=new OfflineAudioContext(1,Math.max(1,Math.ceil(a.duration*FS)),FS),n=o.createBufferSource(),f=o.createBiquadFilter();f.type="lowpass";f.frequency.value=3400;n.buffer=a;n.connect(f).connect(o.destination);n.start();ready((await o.startRendering()).getChannelData(0).slice(),"錄好了，按下面的按鈕比較。")}
+ catch(e){msg("錄音失敗："+e.message)}finally{s.getTracks().forEach(t=>t.stop());b.disabled=false}};
+addEventListener("themechange",()=>src&&draw(src));
+}
+</script>
+</body></html>
